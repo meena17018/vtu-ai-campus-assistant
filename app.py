@@ -128,7 +128,7 @@ def format_context(results):
     return context, sources
 
 def generate_synthesized_answer(client, prompt, retrieved_sources):
-    for model_name in ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"]:
+    for model_name in ["gemini-3.8-flash", "gemini-3-flash-preview"]:
         try:
             response = client.models.generate_content(
                 model=model_name,
