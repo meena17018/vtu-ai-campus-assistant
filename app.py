@@ -19,9 +19,13 @@ st.set_page_config(
 
 @st.cache_resource
 def load_system():
+    import zipfile
+    if os.path.exists("vector_db.zip") and not os.path.exists("./vector_db/chroma.sqlite3"):
+        with zipfile.ZipFile("vector_db.zip", "r") as zf:
+            zf.extractall("./vector_db")
+
     model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
-    db_dir = os.environ.get("VECTOR_DB_DIR", "/content/drive/MyDrive/VTU_RAG_Assistant/vector_db")
-    db = chromadb.PersistentClient(path=db_dir)
+    db = chromadb.PersistentClient(path=os.environ.get("VECTOR_DB_DIR", "./vector_db"))
     collection = db.get_or_create_collection(
         name="vtu_textbook_chunks",
         metadata={"hnsw:space": "cosine"}
@@ -31,7 +35,8 @@ def load_system():
     metadatas = data["metadatas"] or []
     tokenized = [re.findall(r"\w+", d.lower()) for d in documents] if documents else []
     bm25 = BM25Okapi(tokenized) if tokenized else None
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+    api_key = os.environ.get("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY", "")
+    client = genai.Client(api_key=api_key)
     return model, collection, documents, metadatas, bm25, client
 
 STOPWORDS = {
