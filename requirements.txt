@@ -1,7 +1,7 @@
+
 streamlit
 chromadb
 rank-bm25
-sentence-transformers
 google-genai
 fpdf2
 Pillow
