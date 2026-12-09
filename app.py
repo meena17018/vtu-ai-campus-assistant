@@ -626,27 +626,34 @@ elif page == "Textbook Management":
                 "Select a Textbook to Remove:",
                 options=list(book_counts.keys())
             )
+            st.subheader("🗑️ Delete Indexed Textbook")
+        if metadatas:
+            # Build clean display options from all indexed chunks
+            book_options = sorted({
+                f"{(m or {}).get('book', 'Unknown')} ({(m or {}).get('subject', 'General')})"
+                for m in metadatas
+            })
+            selected_option = st.selectbox("Select Textbook to Delete:", book_options)
+
             if st.button("🗑️ Delete Selected Textbook", type="secondary"):
                 try:
-                    before = collection.count()
-                    if book_to_delete == "Unknown":
-                        all_items = collection.get(include=["metadatas"])
-                        legacy_ids = [
-                            doc_id for doc_id, m in zip(all_items["ids"], all_items["metadatas"] or [])
-                            if not m or "book" not in m
-                        ]
-                        if legacy_ids:
-                            collection.delete(ids=legacy_ids)
-                    else:
-                        collection.delete(where={"book": book_to_delete})
+                    all_items = collection.get(include=["metadatas"])
+                    ids_to_delete = []
+                    for doc_id, m in zip(all_items["ids"], all_items["metadatas"] or []):
+                        m = m or {}
+                        label = f"{m.get('book', 'Unknown')} ({m.get('subject', 'General')})"
+                        if label == selected_option:
+                            ids_to_delete.append(doc_id)
 
-                    deleted = before - collection.count()
-                    if deleted > 0:
+                    if ids_to_delete:
+                        collection.delete(ids=ids_to_delete)
                         load_system.clear()
-                        st.success(f"Deleted **{book_to_delete}** ({deleted} chunks) from Vector DB!")
+                        st.success(f"✅ Deleted **{selected_option}** ({len(ids_to_delete)} chunks) from Vector DB!")
                         time.sleep(1)
                         st.rerun()
                     else:
-                        st.warning(f"No chunks matched '{book_to_delete}'.")
+                        st.warning(f"⚠️ No chunks matched '{selected_option}'.")
                 except Exception as e:
                     st.error(f"Delete failed: {e}")
+        else:
+            st.info("No textbooks indexed yet.")
