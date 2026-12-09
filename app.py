@@ -20,12 +20,25 @@ st.set_page_config(
 @st.cache_resource
 def load_system():
     import zipfile
-    if os.path.exists("vector_db.zip") and not os.path.exists("./vector_db/chroma.sqlite3"):
+    import stat
+
+    db_dir = os.environ.get("VECTOR_DB_DIR", "/tmp/vector_db")
+    os.makedirs(db_dir, exist_ok=True)
+
+    if os.path.exists("vector_db.zip") and not os.path.exists(os.path.join(db_dir, "chroma.sqlite3")):
         with zipfile.ZipFile("vector_db.zip", "r") as zf:
-            zf.extractall("./vector_db")
+            zf.extractall(db_dir)
+
+    # Ensure directory and all SQLite files have full read/write permissions
+    os.chmod(db_dir, 0o777)
+    for root, dirs, files in os.walk(db_dir):
+        for d in dirs:
+            os.chmod(os.path.join(root, d), 0o777)
+        for f in files:
+            os.chmod(os.path.join(root, f), 0o666)
 
     model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
-    db = chromadb.PersistentClient(path=os.environ.get("VECTOR_DB_DIR", "./vector_db"))
+    db = chromadb.PersistentClient(path=db_dir)
     collection = db.get_or_create_collection(
         name="vtu_textbook_chunks",
         metadata={"hnsw:space": "cosine"}
@@ -38,6 +51,7 @@ def load_system():
     api_key = os.environ.get("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY", "")
     client = genai.Client(api_key=api_key)
     return model, collection, documents, metadatas, bm25, client
+    
 
 STOPWORDS = {
     "what", "is", "are", "the", "a", "an", "of", "in", "to", "for", "and",
