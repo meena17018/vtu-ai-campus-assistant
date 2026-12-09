@@ -9,7 +9,7 @@ import streamlit as st
 import chromadb
 from PIL import Image
 from fpdf import FPDF
-from sentence_transformers import SentenceTransformer
+
 from rank_bm25 import BM25Okapi
 from google import genai
 from google.genai import types
@@ -133,9 +133,14 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+
 @st.cache_resource
 def load_system():
-    model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
+    import zipfile
+    if os.path.exists("vector_db.zip") and not os.path.exists("./vector_db/chroma.sqlite3"):
+        with zipfile.ZipFile("vector_db.zip", "r") as zf:
+            zf.extractall("./vector_db")
+
     db = chromadb.PersistentClient(path=os.environ.get("VECTOR_DB_DIR", "./vector_db"))
     collection = db.get_or_create_collection(
         name="vtu_textbook_chunks",
@@ -148,17 +153,15 @@ def load_system():
     bm25 = BM25Okapi(tokenized) if tokenized else None
     api_key = os.environ.get("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY", "")
     client = genai.Client(api_key=api_key)
-    return model, collection, documents, metadatas, bm25, client
+    return None, collection, documents, metadatas, bm25, client
 
 def index_uploaded_pdf(uploaded_file, subject_name, model, collection):
     pdf_bytes = uploaded_file.read()
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
     book_name = os.path.splitext(uploaded_file.name)[0]
-
     chunk_size = 1000
     overlap = 200
-    docs, embeddings, metas, ids = [], [], [], []
-
+    docs, metas, ids = [], [], []
     for page_num, page in enumerate(doc, start=1):
         text = page.get_text("text").strip()
         if not text:
@@ -168,10 +171,8 @@ def index_uploaded_pdf(uploaded_file, subject_name, model, collection):
             end = start + chunk_size
             chunk_text = text[start:end].strip()
             if chunk_text:
-                emb = model.encode(chunk_text, normalize_embeddings=True).tolist()
                 cid = hashlib.sha256(f"{book_name}_{page_num}_{chunk_text}".encode()).hexdigest()
                 docs.append(chunk_text)
-                embeddings.append(emb)
                 metas.append({
                     "book": book_name,
                     "subject": subject_name.strip() or "VTU Subject",
@@ -179,42 +180,30 @@ def index_uploaded_pdf(uploaded_file, subject_name, model, collection):
                 })
                 ids.append(cid)
             start += chunk_size - overlap
-
     if ids:
         for i in range(0, len(ids), 64):
             collection.upsert(
                 ids=ids[i:i + 64],
                 documents=docs[i:i + 64],
-                embeddings=embeddings[i:i + 64],
                 metadatas=metas[i:i + 64]
             )
     return len(ids), len(doc)
 
 def hybrid_retrieve(query, model, collection, documents, metadatas, bm25, top_k=4):
-    if collection.count() == 0:
+    if not documents:
         return []
-    vector = model.encode(query, normalize_embeddings=True)
-    semantic = collection.query(
-        query_embeddings=[vector.tolist()],
-        n_results=min(top_k, collection.count())
-    )
     combined = {}
-    for i, doc in enumerate(semantic["documents"][0]):
-        meta = semantic["metadatas"][0][i]
-        key = doc[:120]
-        combined[key] = {"text": doc, "metadata": meta}
-
-    if bm25 is not None and documents:
+    if bm25 is not None:
         q_tokens = re.findall(r"\w+", query.lower())
         scores = bm25.get_scores(q_tokens)
         ranked = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[:top_k]
         for idx in ranked:
             if scores[idx] > 0:
                 doc = documents[idx]
-                key = doc[:120]
-                if key not in combined:
-                    combined[key] = {"text": doc, "metadata": metadatas[idx]}
-
+                combined[doc[:120]] = {"text": doc, "metadata": metadatas[idx]}
+    if not combined:
+        for doc, meta in zip(documents[:top_k], metadatas[:top_k]):
+            combined[doc[:120]] = {"text": doc, "metadata": meta}
     return list(combined.values())[:top_k]
 
 def format_context(results):
