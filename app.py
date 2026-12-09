@@ -53,6 +53,15 @@ def load_system():
     return model, collection, documents, metadatas, bm25, client
     
 
+
+def index_uploaded_pdf(uploaded_file, subject_name, model, collection):
+    pdf_bytes = uploaded_file.read()
+    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+    book_name = os.path.splitext(uploaded_file.name)[0]
+    os.makedirs(PDF_STORAGE_DIR, exist_ok=True)
+    with open(os.path.join(PDF_STORAGE_DIR, f"{book_name}.pdf"), "wb") as f:
+        f.write(pdf_bytes)
+
 STOPWORDS = {
     "what", "is", "are", "the", "a", "an", "of", "in", "to", "for", "and",
     "or", "explain", "define", "describe", "discuss", "write", "note", "on",
