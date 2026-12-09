@@ -1,9 +1,9 @@
-
 streamlit
-chromadb
-rank-bm25
+langchain-community
+langchain-text-splitters
+faiss-cpu
 sentence-transformers
-google-genai
+google-generativeai
+pypdf
 fpdf2
 Pillow
-PyMuPDF
