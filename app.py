@@ -67,9 +67,8 @@ st.markdown("""
 # ---------------------------------------------------------
 # 2. API & VECTOR STORE INITIALIZATION
 # ---------------------------------------------------------
-api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-if api_key:
-    genai.configure(api_key=api_key)
+api_key = os.environ.get("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY", "")
+genai.configure(api_key=api_key)
 
 @st.cache_resource
 def load_embeddings():
