@@ -20,25 +20,12 @@ layout="wide"
 @st.cache_resource
 def load_system():
 import zipfile
-import stat
-
-db_dir = os.environ.get("VECTOR_DB_DIR", "/tmp/vector_db")
-os.makedirs(db_dir, exist_ok=True)
-
-if os.path.exists("vector_db.zip") and not os.path.exists(os.path.join(db_dir, "chroma.sqlite3")):
+if os.path.exists("vector_db.zip") and not os.path.exists("./vector_db/chroma.sqlite3"):
 with zipfile.ZipFile("vector_db.zip", "r") as zf:
-zf.extractall(db_dir)
-
-# Ensure directory and all SQLite files have full read/write permissions
-os.chmod(db_dir, 0o777)
-for root, dirs, files in os.walk(db_dir):
-for d in dirs:
-os.chmod(os.path.join(root, d), 0o777)
-for f in files:
-os.chmod(os.path.join(root, f), 0o666)
+zf.extractall("./vector_db")
 
 model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
-db = chromadb.PersistentClient(path=db_dir)
+db = chromadb.PersistentClient(path=os.environ.get("VECTOR_DB_DIR", "./vector_db"))
 collection = db.get_or_create_collection(
 name="vtu_textbook_chunks",
 metadata={"hnsw:space": "cosine"}
@@ -51,16 +38,6 @@ bm25 = BM25Okapi(tokenized) if tokenized else None
 api_key = os.environ.get("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY", "")
 client = genai.Client(api_key=api_key)
 return model, collection, documents, metadatas, bm25, client
-
-
-
-def index_uploaded_pdf(uploaded_file, subject_name, model, collection):
-    pdf_bytes = uploaded_file.read()
-    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-    book_name = os.path.splitext(uploaded_file.name)[0]
-    os.makedirs(PDF_STORAGE_DIR, exist_ok=True)
-    with open(os.path.join(PDF_STORAGE_DIR, f"{book_name}.pdf"), "wb") as f:
-        f.write(pdf_bytes)
 
 STOPWORDS = {
 "what", "is", "are", "the", "a", "an", "of", "in", "to", "for", "and",
@@ -649,34 +626,50 @@ book_to_delete = st.selectbox(
 "Select a Textbook to Remove:",
 options=list(book_counts.keys())
 )
-st.subheader("🗑️ Delete Indexed Textbook")
-if metadatas:
-# Build clean display options from all indexed chunks
-book_options = sorted({
-f"{(m or {}).get('book', 'Unknown')} ({(m or {}).get('subject', 'General')})"
-for m in metadatas
-})
-selected_option = st.selectbox("Select Textbook to Delete:", book_options)
+            st.subheader("🗑️ Delete Indexed Textbook")
+        if metadatas:
+            # Build clean display options from all indexed chunks
+            book_options = sorted({
+                f"{(m or {}).get('book', 'Unknown')} ({(m or {}).get('subject', 'General')})"
+                for m in metadatas
+            })
+            selected_option = st.selectbox("Select Textbook to Delete:", book_options)
 
 if st.button("🗑️ Delete Selected Textbook", type="secondary"):
 try:
-all_items = collection.get(include=["metadatas"])
-ids_to_delete = []
-for doc_id, m in zip(all_items["ids"], all_items["metadatas"] or []):
-m = m or {}
-label = f"{m.get('book', 'Unknown')} ({m.get('subject', 'General')})"
-if label == selected_option:
-ids_to_delete.append(doc_id)
+                    before = collection.count()
+                    if book_to_delete == "Unknown":
+                        all_items = collection.get(include=["metadatas"])
+                        legacy_ids = [
+                            doc_id for doc_id, m in zip(all_items["ids"], all_items["metadatas"] or [])
+                            if not m or "book" not in m
+                        ]
+                        if legacy_ids:
+                            collection.delete(ids=legacy_ids)
+                    else:
+                        collection.delete(where={"book": book_to_delete})
 
-if ids_to_delete:
-collection.delete(ids=ids_to_delete)
+                    deleted = before - collection.count()
+                    if deleted > 0:
+                    all_items = collection.get(include=["metadatas"])
+                    ids_to_delete = []
+                    for doc_id, m in zip(all_items["ids"], all_items["metadatas"] or []):
+                        m = m or {}
+                        label = f"{m.get('book', 'Unknown')} ({m.get('subject', 'General')})"
+                        if label == selected_option:
+                            ids_to_delete.append(doc_id)
+
+                    if ids_to_delete:
+                        collection.delete(ids=ids_to_delete)
 load_system.clear()
-st.success(f"✅ Deleted **{selected_option}** ({len(ids_to_delete)} chunks) from Vector DB!")
+                        st.success(f"Deleted **{book_to_delete}** ({deleted} chunks) from Vector DB!")
+                        st.success(f"✅ Deleted **{selected_option}** ({len(ids_to_delete)} chunks) from Vector DB!")
 time.sleep(1)
 st.rerun()
 else:
-st.warning(f"⚠️ No chunks matched '{selected_option}'.")
+                        st.warning(f"No chunks matched '{book_to_delete}'.")
+                        st.warning(f"⚠️ No chunks matched '{selected_option}'.")
 except Exception as e:
 st.error(f"Delete failed: {e}")
-else:
-st.info("No textbooks indexed yet.")
+        else:
+            st.info("No textbooks indexed yet.")
