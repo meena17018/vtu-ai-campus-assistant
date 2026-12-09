@@ -1,222 +1,307 @@
-
 import os
+import re
 import io
-import random
+import hashlib
+import zipfile
+import fitz
 import streamlit as st
+import chromadb
 from PIL import Image
 from fpdf import FPDF
-import google.generativeai as genai
-from langchain_community.document_loaders import PyPDFLoader
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.vectorstores import FAISS
-from langchain_community.embeddings import HuggingFaceEmbeddings
+from rank_bm25 import BM25Okapi
+from google import genai
+from google.genai import types
 
-# ---------------------------------------------------------
-# 1. PAGE CONFIG & CUSTOM DARK THEME CSS
-# ---------------------------------------------------------
 st.set_page_config(
-    page_title="VTU AI Campus Knowledge Assistant",
+    page_title="VTU AI Campus Assistant",
     page_icon="🎓",
-    layout="wide",
-    initial_sidebar_state="expanded"
+    layout="wide"
 )
 
 st.markdown("""
 <style>
-    .stApp {
-        background-color: #0e1117;
-        color: #fafafa;
-    }
-    section[data-testid="stSidebar"] {
-        background-color: #161b22;
-        border-right: 1px solid #30363d;
-    }
-    .chunk-badge {
-        background-color: #122b1d;
-        border: 1px solid #2ea043;
-        color: #3fb950;
-        padding: 10px 14px;
-        border-radius: 8px;
-        font-weight: 600;
-        font-size: 14px;
-        margin-bottom: 16px;
-        text-align: center;
-    }
-    .guardrail-badge {
-        background-color: #13233a;
-        border: 1px solid #388bfd;
-        color: #58a6ff;
-        padding: 6px 12px;
-        border-radius: 6px;
-        font-size: 12px;
-        font-weight: 600;
-        display: inline-block;
-        margin-bottom: 10px;
-    }
-    .flashcard {
-        background-color: #161b22;
-        border: 1px solid #30363d;
-        border-radius: 12px;
-        padding: 24px;
-        margin: 12px 0;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-    }
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    html, body, [class*="css"] { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .stApp { background: radial-gradient(circle at 15% 10%, #131c31 0%, #0b0f19 55%, #080b12 100%); color: #f1f5f9; }
+    section[data-testid="stSidebar"] { background: linear-gradient(180deg, #0f1626 0%, #0a0e17 100%); border-right: 1px solid rgba(99, 102, 241, 0.22); }
+    h1 { background: linear-gradient(90deg, #ffffff 0%, #93c5fd 50%, #38bdf8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 800 !important; }
+    h2, h3 { color: #e2e8f0 !important; font-weight: 700 !important; }
+    button[kind="primary"] { background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%) !important; border-radius: 10px !important; font-weight: 600 !important; }
 </style>
 """, unsafe_allow_html=True)
 
-# ---------------------------------------------------------
-# 2. API & VECTOR STORE INITIALIZATION
-# ---------------------------------------------------------
-api_key = os.environ.get("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY", "")
-genai.configure(api_key=api_key)
-
 @st.cache_resource
-def load_embeddings():
-    return HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+def load_system():
+    if os.path.exists("vector_db.zip") and not os.path.exists("./vector_db/chroma.sqlite3"):
+        with zipfile.ZipFile("vector_db.zip", "r") as zf:
+            zf.extractall("./vector_db")
 
-embeddings = load_embeddings()
-
-# Load existing FAISS index if saved on disk, otherwise initialize empty
-INDEX_PATH = "vtu_faiss_index"
-if "vectorstore" not in st.session_state:
-    if os.path.exists(INDEX_PATH):
-        st.session_state.vectorstore = FAISS.load_local(
-            INDEX_PATH, embeddings, allow_dangerous_deserialization=True
-        )
-    else:
-        st.session_state.vectorstore = None
-
-def get_chunk_count():
-    if st.session_state.vectorstore is not None:
-        return st.session_state.vectorstore.index.ntotal
-    return 0
-
-def retrieve_context(query, k=4):
-    if st.session_state.vectorstore is None:
-        return ""
-    docs = st.session_state.vectorstore.similarity_search(query, k=k)
-    return "\n\n".join([d.page_content for d in docs])
-
-def ask_gemini(prompt, image=None):
-    model = genai.GenerativeModel("gemini-2.5-flash")
-    if image is not None:
-        response = model.generate_content([prompt, image])
-    else:
-        response = model.generate_content(prompt)
-    return response.text
-
-# ---------------------------------------------------------
-# 3. SIDEBAR NAVIGATION
-# ---------------------------------------------------------
-with st.sidebar:
-    st.title("🎓 VTU AI Assistant")
-    st.caption("Campus Knowledge & Exam Engine")
-
-    chunk_count = get_chunk_count()
-    st.markdown(
-        f'<div class="chunk-badge">📚 Indexed Textbook Chunks: {chunk_count}</div>',
-        unsafe_allow_html=True
+    db = chromadb.PersistentClient(path=os.environ.get("VECTOR_DB_DIR", "./vector_db"))
+    collection = db.get_or_create_collection(
+        name="vtu_textbook_chunks",
+        metadata={"hnsw:space": "cosine"}
     )
+    data = collection.get(include=["documents", "metadatas"])
+    documents = data["documents"] or []
+    metadatas = data["metadatas"] or []
+    tokenized = [re.findall(r"\w+", d.lower()) for d in documents] if documents else []
+    bm25 = BM25Okapi(tokenized) if tokenized else None
+    api_key = os.environ.get("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY", "")
+    client = genai.Client(api_key=api_key)
+    return collection, documents, metadatas, bm25, client
 
-    choice = st.radio(
-        "Choose a feature:",
-        [
-            "Ask Your Doubt",
-            "Generate Exam Answers",
-            "Answer Paper Evaluation",
-            "Generate PDF Notes",
-            "VTU Viva Voce Flashcards",
-            "Textbook Management"
-        ]
-    )
+def index_uploaded_pdf(uploaded_file, subject_name, collection):
+    pdf_bytes = uploaded_file.read()
+    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+    book_name = os.path.splitext(uploaded_file.name)[0]
+    chunk_size, overlap = 1000, 200
+    docs, metas, ids = [], [], []
+    for page_num, page in enumerate(doc, start=1):
+        text = page.get_text("text").strip()
+        if not text:
+            continue
+        start = 0
+        while start < len(text):
+            end = start + chunk_size
+            chunk_text = text[start:end].strip()
+            if chunk_text:
+                cid = hashlib.sha256(f"{book_name}_{page_num}_{chunk_text}".encode()).hexdigest()
+                docs.append(chunk_text)
+                metas.append({
+                    "book": book_name,
+                    "subject": subject_name.strip() or "VTU Subject",
+                    "page": int(page_num)
+                })
+                ids.append(cid)
+            start += chunk_size - overlap
+    if ids:
+        for i in range(0, len(ids), 64):
+            collection.upsert(ids=ids[i:i + 64], documents=docs[i:i + 64], metadatas=metas[i:i + 64])
+    return len(ids), len(doc)
 
-# ---------------------------------------------------------
-# 4. FEATURE 1: ASK YOUR DOUBT
-# ---------------------------------------------------------
-if choice == "Ask Your Doubt":
-    st.header("💡 Ask Your Doubt")
-    st.markdown('<div class="guardrail-badge">🛡️ Hallucination Guardrail Active — Strictly Grounded in Uploaded VTU Syllabus</div>', unsafe_allow_html=True)
+def retrieve_chunks(query, documents, metadatas, bm25, top_k=4):
+    if not documents:
+        return []
+    combined = {}
+    if bm25 is not None:
+        q_tokens = re.findall(r"\w+", query.lower())
+        scores = bm25.get_scores(q_tokens)
+        ranked = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[:top_k]
+        for idx in ranked:
+            if scores[idx] > 0:
+                doc = documents[idx]
+                combined[doc[:120]] = {"text": doc, "metadata": metadatas[idx]}
+    if not combined:
+        for doc, meta in zip(documents[:top_k], metadatas[:top_k]):
+            combined[doc[:120]] = {"text": doc, "metadata": meta}
+    return list(combined.values())[:top_k]
 
-    st.write("**Quick Demo Questions:**")
-    col1, col2, col3 = st.columns(3)
-    demo_q = ""
-    if col1.button("What are software characteristics?"):
-        demo_q = "What are the key characteristics of software?"
-    if col2.button("Explain Waterfall Model"):
-        demo_q = "Explain the Waterfall Model and its phases."
-    if col3.button("Agile vs Plan-driven"):
-        demo_q = "Compare Agile development and Plan-driven development."
+def format_context(results):
+    context = ""
+    sources = []
+    for i, item in enumerate(results, 1):
+        meta = item["metadata"] or {}
+        book = meta.get("book", "VTU Textbook")
+        subject = meta.get("subject", "General")
+        page = meta.get("page", "Unknown")
+        doc = item["text"]
+        context += f"\n[Source {i}] Book: {book} | Subject: {subject} | Page: {page}\nContent: {doc}\n"
+        sources.append((book, subject, page, doc))
+    return context, sources
 
-    user_doubt = st.text_input("Enter your concept or doubt:", value=demo_q, placeholder="Type any question from your textbook...")
+def call_gemini(client, prompt, images=None, temperature=0.3):
+    models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
+    contents = [prompt] + (images if images else [])
+    last_err = ""
+    for m in models:
+        try:
+            cfg = {"temperature": temperature, "http_options": types.HttpOptions(timeout=25000)}
+            if "2.5" in m:
+                cfg["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+            resp = client.models.generate_content(
+                model=m,
+                contents=contents,
+                config=types.GenerateContentConfig(**cfg)
+            )
+            if resp and resp.text:
+                return resp.text
+        except Exception as e:
+            last_err = str(e)
+            continue
+    return f"Gemini API error ({last_err}). Check your GEMINI_API_KEY in Streamlit Secrets."
 
-    if st.button("🔍 Get Textbook Answer"):
-        if not user_doubt.strip():
+def sanitize_pdf_text(text):
+    replacements = {
+        "\u2022": "-", "\u25cf": "-", "\u25aa": "-",
+        "\u2013": "-", "\u2014": "--", "\u2018": "'",
+        "\u2019": "'", "\u201c": '"', "\u201d": '"',
+        "\u2026": "...", "\u2192": "->", "\u2264": "<=", "\u2265": ">="
+    }
+    for bad, good in replacements.items():
+        text = text.replace(bad, good)
+    return text.encode("latin-1", "ignore").decode("latin-1")
+
+def build_pdf(title, body_text):
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=18)
+    pdf.add_page()
+    pdf.set_font("Helvetica", "B", 15)
+    pdf.multi_cell(0, 10, f"VTU Study Notes: {sanitize_pdf_text(title)}")
+    pdf.ln(4)
+    pdf.set_font("Helvetica", "", 11)
+    for line in body_text.splitlines():
+        clean = sanitize_pdf_text(line).replace("**", "").replace("### ", "").replace("## ", "").replace("# ", "")
+        if clean.strip():
+            pdf.multi_cell(0, 6, clean)
+        else:
+            pdf.ln(3)
+    return bytes(pdf.output())
+
+st.title("🎓 VTU Campus Knowledge Assistant")
+st.caption("Grounded VTU Syllabus RAG & Exam Preparation Assistant")
+
+collection, documents, metadatas, bm25, client = load_system()
+
+st.sidebar.title("Navigation")
+page = st.sidebar.radio(
+    "Choose a feature",
+    [
+        "Ask Your Doubt",
+        "Generate Exam Answers",
+        "Answer Paper Evaluation",
+        "Generate PDF Notes",
+        "Textbook Management"
+    ]
+)
+st.sidebar.divider()
+st.sidebar.success(f"Indexed Textbook Chunks: {collection.count()}")
+
+if page == "Ask Your Doubt":
+    st.header("💬 Ask Your Doubt")
+    if "chat_history" not in st.session_state:
+        st.session_state.chat_history = []
+    if st.button("🗑️ Clear Chat"):
+        st.session_state.chat_history = []
+        st.rerun()
+
+    for msg in st.session_state.chat_history:
+        with st.chat_message("user"):
+            st.markdown(msg["q"])
+        with st.chat_message("assistant"):
+            c1, c2 = st.columns(2)
+            with c1:
+                st.markdown("#### 📘 Strict VTU Textbook Answer")
+                st.markdown(msg["tb"])
+            with c2:
+                st.markdown("#### 🤖 ChatGPT Tutor Breakdown")
+                st.markdown(msg["gpt"])
+
+    user_query = st.chat_input("Ask any VTU syllabus question...")
+    if user_query:
+        results = retrieve_chunks(user_query, documents, metadatas, bm25, top_k=4)
+        context, _ = format_context(results)
+        prompt = f"""
+        Generate two sections separated strictly by `===SPLIT===`.
+        Section 1: Strict VTU Textbook Answer grounded ONLY in the context below with citations.
+        ===SPLIT===
+        Section 2: Student-friendly bullet-point explanation with Simple Meaning, Key Points, Real-Life Example, and VTU Exam Writing Tip.
+        CONTEXT: {context}
+        QUESTION: {user_query}
+        """
+        raw = call_gemini(client, prompt, temperature=0.25)
+        if "===SPLIT===" in raw:
+            tb_ans, gpt_ans = raw.split("===SPLIT===", 1)
+        else:
+            tb_ans, gpt_ans = raw, raw
+        st.session_state.chat_history.append({"q": user_query, "tb": tb_ans.strip(), "gpt": gpt_ans.strip()})
+        st.rerun()
+
+elif page == "Generate Exam Answers":
+    st.header("📝 Generate VTU Exam Answers")
+    question = st.text_area("Enter VTU Exam Question:", height=100)
+    marks = st.selectbox("Select Allotted Marks:", ["2 Marks", "5 Marks", "8 Marks", "10 Marks"])
+
+    if st.button("Generate Exam Answer", type="primary"):
+        if not question.strip():
             st.warning("Please enter a question first.")
         else:
-            with st.spinner("Searching textbook & verifying answer..."):
-                context = retrieve_context(user_doubt)
-                if not context:
-                    st.error("No textbook indexed yet! Please upload a PDF in 'Textbook Management'.")
-                else:
-                    prompt = f"""You are a VTU Professor. Answer the student's doubt clearly and accurately using ONLY the provided textbook context. If the answer is not in the context, explicitly say 'This topic is not covered in the uploaded textbook.'
+            with st.spinner("Generating VTU exam-ready answer..."):
+                results = retrieve_chunks(question, documents, metadatas, bm25, top_k=5)
+                context, _ = format_context(results)
+                prompt = f"""
+                Write a complete, structured VTU university exam answer for **{marks}** using ONLY the textbook context below.
+                Use clear headings, bullet points, definitions, and diagrams/tables in text where relevant.
+                TEXTBOOK CONTEXT:
+                {context}
+                QUESTION: {question}
+                """
+                st.session_state.exam_answer = call_gemini(client, prompt, temperature=0.25)
 
-Textbook Context:
-{context}
+    if "exam_answer" in st.session_state:
+        st.markdown("---")
+        st.markdown(st.session_state.exam_answer)
 
-Student Doubt: {user_doubt}
-"""
-                    answer = ask_gemini(prompt)
-                    st.markdown("### 📖 Verified Explanation")
-                    st.markdown(answer)
+elif page == "Answer Paper Evaluation":
+    st.header("✍️ Handwritten Answer Paper Evaluation")
+    q_text = st.text_input("Question asked in exam:")
+    max_marks = st.number_input("Max Marks:", min_value=1, max_value=20, value=10)
+    uploaded_img = st.file_uploader("Upload Handwritten Answer Sheet (PNG/JPG)", type=["png", "jpg", "jpeg"])
 
-# ---------------------------------------------------------
-# 5. FEATURE 2: GENERATE EXAM ANSWERS
-# ---------------------------------------------------------
-elif choice == "Generate Exam Answers":
-    st.header("✍️ Generate VTU Exam Answers")
-    st.markdown('<div class="guardrail-badge">🛡️ VTU Scheme Marking-Aligned Output</div>', unsafe_allow_html=True)
-
-    exam_q = st.text_area("Enter VTU Exam Question:", placeholder="e.g., Explain the phases of Software Engineering process with a neat diagram.")
-    marks_weight = st.selectbox("Select Marks Weightage:", ["5 Marks", "8 Marks", "10 Marks"])
-
-    if st.button("📝 Generate Exam Answer"):
-        if not exam_q.strip():
-            st.warning("Please enter an exam question.")
+    if st.button("Evaluate Answer Sheet", type="primary"):
+        if not uploaded_img or not q_text.strip():
+            st.warning("Please enter the question and upload an answer image.")
         else:
-            with st.spinner("Structuring VTU exam-ready answer..."):
-                context = retrieve_context(exam_q, k=5)
-                if not context:
-                    st.error("No textbook indexed yet! Please upload a PDF in 'Textbook Management'.")
-                else:
-                    prompt = f"""Write a structured, high-scoring VTU University exam answer for {marks_weight} using ONLY the textbook context below.
-Include:
-- Clear Definition / Introduction
-- Well-structured bullet points with bold subheadings
-- Simple ASCII block diagram (if applicable)
-- Brief conclusion
+            with st.spinner("Evaluating handwriting against VTU textbook..."):
+                img = Image.open(uploaded_img)
+                results = retrieve_chunks(q_text, documents, metadatas, bm25, top_k=4)
+                context, _ = format_context(results)
+                prompt = f"""
+                You are a VTU exam evaluator. Transcribe the student's handwritten answer from the image, compare it against the VTU textbook context below, award marks out of {max_marks}, and list missing key points.
+                TEXTBOOK CONTEXT: {context}
+                QUESTION: {q_text}
+                """
+                st.session_state.eval_result = call_gemini(client, prompt, images=[img], temperature=0.2)
 
-Textbook Context:
-{context}
+    if "eval_result" in st.session_state:
+        st.markdown("---")
+        st.markdown(st.session_state.eval_result)
 
-Question ({marks_weight}): {exam_q}
-"""
-                    ans = ask_gemini(prompt)
-                    st.markdown(ans)
+elif page == "Generate PDF Notes":
+    st.header("📄 Generate Revision PDF Notes")
+    topic = st.text_input("Enter Module / Topic Name:")
+    if st.button("Generate PDF Notes", type="primary"):
+        if not topic.strip():
+            st.warning("Please enter a topic name.")
+        else:
+            with st.spinner("Compiling revision notes..."):
+                results = retrieve_chunks(topic, documents, metadatas, bm25, top_k=6)
+                context, _ = format_context(results)
+                prompt = f"""
+                Create structured, concise VTU exam revision notes on '{topic}' using ONLY the textbook context below.
+                TEXTBOOK CONTEXT: {context}
+                """
+                notes = call_gemini(client, prompt, temperature=0.25)
+                st.session_state.pdf_notes_text = notes
+                st.session_state.pdf_notes_bytes = build_pdf(topic, notes)
+                st.session_state.pdf_notes_topic = topic
 
-# ---------------------------------------------------------
-# 6. FEATURE 3: ANSWER PAPER EVALUATION (HANDWRITTEN + TYPED)
-# ---------------------------------------------------------
-elif choice == "Answer Paper Evaluation":
-    st.header("✅ AI Answer Paper Evaluation")
-    st.caption("Upload a handwritten answer sheet photo (JPG/PNG) or paste a typed answer to grade against the VTU textbook rubric.")
+    if "pdf_notes_text" in st.session_state:
+        st.download_button(
+            "⬇️ Download Revision PDF",
+            data=st.session_state.pdf_notes_bytes,
+            file_name=f"{st.session_state.pdf_notes_topic.replace(' ', '_')}_Notes.pdf",
+            mime="application/pdf"
+        )
+        st.markdown(st.session_state.pdf_notes_text)
 
-    eval_question = st.text_input("Exam Question:", placeholder="e.g., Explain the characteristics of software.", key="eval_q")
-    max_marks = st.slider("Maximum Marks:", min_value=2, max_value=10, value=5, step=1, key="eval_marks")
-
-    input_mode = st.radio(
-        "Select Answer Input Mode:",
-        ["📸 Upload Handwritten Sheet (Image)", "✍️ Paste Typed Answer"],
-        horizontal=True
-    )
-
-    sheet_
+elif page == "Textbook Management":
+    st.header("📚 Textbook Management")
+    subj = st.text_input("Subject Name (e.g., BCS501 Software Engineering):")
+    pdf_file = st.file_uploader("Upload VTU Textbook / Module PDF", type=["pdf"])
+    if st.button("Index PDF into Knowledge Base", type="primary"):
+        if pdf_file:
+            with st.spinner("Indexing PDF..."):
+                c_count, p_count = index_uploaded_pdf(pdf_file, subj, collection)
+                st.cache_resource.clear()
+                st.success(f"Indexed {c_count} chunks across {p_count} pages!")
+                st.rerun()
