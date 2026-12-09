@@ -141,6 +141,7 @@ def load_system():
         with zipfile.ZipFile("vector_db.zip", "r") as zf:
             zf.extractall("./vector_db")
 
+    model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
     db = chromadb.PersistentClient(path=os.environ.get("VECTOR_DB_DIR", "./vector_db"))
     collection = db.get_or_create_collection(
         name="vtu_textbook_chunks",
@@ -153,8 +154,8 @@ def load_system():
     bm25 = BM25Okapi(tokenized) if tokenized else None
     api_key = os.environ.get("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY", "")
     client = genai.Client(api_key=api_key)
-    return None, collection, documents, metadatas, bm25, client
-
+    return model, collection, documents, metadatas, bm25, client
+    
 def index_uploaded_pdf(uploaded_file, subject_name, model, collection):
     pdf_bytes = uploaded_file.read()
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
