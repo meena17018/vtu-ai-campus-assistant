@@ -9,7 +9,7 @@ import streamlit as st
 import chromadb
 from PIL import Image
 from fpdf import FPDF
-
+from sentence_transformers import SentenceTransformer
 from rank_bm25 import BM25Okapi
 from google import genai
 from google.genai import types
