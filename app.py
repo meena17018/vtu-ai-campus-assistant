@@ -115,31 +115,28 @@ def format_context(results):
         sources.append((book, subject, page, doc))
     return context, sources
 
-
 def generate_synthesized_answer(client, prompt, retrieved_sources):
-    for model_name in ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"]:
-        try:
-            cfg = {"temperature": 0.3, "max_output_tokens": 1800}
-            if "2.5" in model_name:
-                cfg["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(**cfg)
-            )
-            if response and response.text:
-                return response.text
-        except Exception:
-            continue
+    models_to_try = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
+    last_err = ""
+    for attempt in range(4):
+        for model_name in models_to_try:
+            try:
+                cfg = {"temperature": 0.3, "max_output_tokens": 2048}
+                if "2.5" in model_name:
+                    cfg["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(**cfg)
+                )
+                if response and response.text:
+                    return response.text
+            except Exception as e:
+                last_err = str(e)
+                continue
+        time.sleep((attempt + 1) * 3)
 
-    summary_points = []
-    for book, subject, page, doc in retrieved_sources[:3]:
-        clean = " ".join(doc.split())
-        summary_points.append(f"- **Key Concept ({book}, p.{page}):** {clean[:350]}...")
-    return (
-        "⚠️ *API busy — showing structured textbook takeaways:*\n\n"
-        + "\n".join(summary_points)
-    )
+    raise RuntimeError(f"Gemini API error after retries: {last_err}")
 
 
 def build_qa_pdf(topic, marks_label, qa_markdown):
