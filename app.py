@@ -1,8 +1,8 @@
+%%writefile app.py
 import os
 import re
 import time
 import hashlib
-import zipfile
 import fitz
 import streamlit as st
 import chromadb
@@ -17,24 +17,10 @@ st.set_page_config(
     layout="wide"
 )
 
-
 @st.cache_resource
 def load_system():
-    db_dir = os.environ.get("VECTOR_DB_DIR", "/tmp/vector_db")
-    os.makedirs(db_dir, exist_ok=True)
-
-    if os.path.exists("vector_db.zip") and not os.path.exists(os.path.join(db_dir, "chroma.sqlite3")):
-        with zipfile.ZipFile("vector_db.zip", "r") as zf:
-            zf.extractall(db_dir)
-
-    os.chmod(db_dir, 0o777)
-    for root, dirs, files in os.walk(db_dir):
-        for d in dirs:
-            os.chmod(os.path.join(root, d), 0o777)
-        for f in files:
-            os.chmod(os.path.join(root, f), 0o666)
-
     model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
+    db_dir = os.environ.get("VECTOR_DB_DIR", "/content/drive/MyDrive/VTU_RAG_Assistant/vector_db")
     db = chromadb.PersistentClient(path=db_dir)
     collection = db.get_or_create_collection(
         name="vtu_textbook_chunks",
@@ -45,10 +31,8 @@ def load_system():
     metadatas = data["metadatas"] or []
     tokenized = [re.findall(r"\w+", d.lower()) for d in documents] if documents else []
     bm25 = BM25Okapi(tokenized) if tokenized else None
-    api_key = os.environ.get("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY", "")
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
     return model, collection, documents, metadatas, bm25, client
-
 
 STOPWORDS = {
     "what", "is", "are", "the", "a", "an", "of", "in", "to", "for", "and",
@@ -56,11 +40,11 @@ STOPWORDS = {
     "with", "between", "difference", "short", "notes", "vtu", "question", "how", "why"
 }
 
-
 def hybrid_retrieve(query, model, collection, documents, metadatas, bm25, top_k=6, max_distance=0.58):
     if collection.count() == 0:
         return [], 0.0
 
+    # Split multi-part questions so every sub-question retrieves relevant textbook chunks
     sub_queries = [q.strip() for q in re.split(r"[?.]|\band\b", query) if len(q.strip()) > 6]
     if not sub_queries:
         sub_queries = [query]
@@ -85,6 +69,7 @@ def hybrid_retrieve(query, model, collection, documents, metadatas, bm25, top_k=
                     meta = semantic["metadatas"][0][i]
                     combined[doc[:120]] = {"text": doc, "metadata": meta}
 
+    # Boost exact keyword matches via BM25
     if bm25 is not None and documents:
         q_tokens = [w for w in re.findall(r"\w+", query.lower()) if w not in STOPWORDS and len(w) > 2]
         if q_tokens:
@@ -101,7 +86,6 @@ def hybrid_retrieve(query, model, collection, documents, metadatas, bm25, top_k=
 
     return list(combined.values())[:top_k], best_similarity
 
-
 def format_context(results):
     context = ""
     sources = []
@@ -115,30 +99,31 @@ def format_context(results):
         sources.append((book, subject, page, doc))
     return context, sources
 
-
 def generate_synthesized_answer(client, prompt, retrieved_sources):
-    models_to_try = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
-    last_err = ""
-    for attempt in range(4):
-        for model_name in models_to_try:
-            try:
-                cfg = {"temperature": 0.35, "max_output_tokens": 2048}
-                if "2.5" in model_name:
-                    cfg["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(**cfg)
+    for model_name in ["gemini-3.8-flash", "gemini-3-flash-preview"]:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    temperature=0.35,
+                    max_output_tokens=2048,
+                    http_options=types.HttpOptions(timeout=20000)
                 )
-                if response and response.text:
-                    return response.text
-            except Exception as e:
-                last_err = str(e)
-                continue
-        time.sleep((attempt + 1) * 3)
+            )
+            if response and response.text:
+                return response.text
+        except Exception:
+            continue
 
-    raise RuntimeError(f"Gemini API error after retries: {last_err}")
-
+    summary_points = []
+    for book, subject, page, doc in retrieved_sources[:3]:
+        clean = " ".join(doc.split())
+        summary_points.append(f"- **Key Concept ({book}, p.{page}):** {clean[:350]}...")
+    return (
+        "⚠️ *API busy — showing structured textbook takeaways:*\n\n"
+        + "\n".join(summary_points)
+    )
 
 def build_qa_pdf(topic, marks_label, qa_markdown):
     clean_lines = [
@@ -201,7 +186,6 @@ def build_qa_pdf(topic, marks_label, qa_markdown):
         f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF".encode("latin-1")
     )
     return bytes(pdf_bytes)
-
 
 # --- UI HEADER ---
 st.title("🎓 VTU Campus Knowledge Assistant")
@@ -379,7 +363,7 @@ elif page == "Answer Paper Evaluation":
                         file_bytes = uploaded_sheet.getvalue()
                         mime_type = uploaded_sheet.type
                         response = client.models.generate_content(
-                            model="gemini-2.5-flash",
+                            model=os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"),
                             contents=[
                                 types.Part.from_bytes(data=file_bytes, mime_type=mime_type),
                                 grading_prompt
@@ -633,27 +617,31 @@ elif page == "Textbook Management":
                     st.caption(f"Subject: {book_subjects.get(b_name, 'General')} • {cnt} chunks")
 
             st.markdown("")
-            book_options = sorted({
-                f"{(m or {}).get('book', 'Unknown')} ({(m or {}).get('subject', 'General')})"
-                for m in all_metas
-            })
-            selected_option = st.selectbox("Select Textbook to Delete:", book_options)
-
+            book_to_delete = st.selectbox(
+                "Select a Textbook to Remove:",
+                options=list(book_counts.keys())
+            )
             if st.button("🗑️ Delete Selected Textbook", type="secondary"):
                 try:
-                    all_items = collection.get(include=["metadatas"])
-                    ids_to_delete = [
-                        doc_id for doc_id, m in zip(all_items["ids"], all_items["metadatas"] or [])
-                        if f"{(m or {}).get('book', 'Unknown')} ({(m or {}).get('subject', 'General')})" == selected_option
-                    ]
+                    before = collection.count()
+                    if book_to_delete == "Unknown":
+                        all_items = collection.get(include=["metadatas"])
+                        legacy_ids = [
+                            doc_id for doc_id, m in zip(all_items["ids"], all_items["metadatas"] or [])
+                            if not m or "book" not in m
+                        ]
+                        if legacy_ids:
+                            collection.delete(ids=legacy_ids)
+                    else:
+                        collection.delete(where={"book": book_to_delete})
 
-                    if ids_to_delete:
-                        collection.delete(ids=ids_to_delete)
+                    deleted = before - collection.count()
+                    if deleted > 0:
                         load_system.clear()
-                        st.success(f"✅ Deleted **{selected_option}** ({len(ids_to_delete)} chunks) from Vector DB!")
+                        st.success(f"Deleted **{book_to_delete}** ({deleted} chunks) from Vector DB!")
                         time.sleep(1)
                         st.rerun()
                     else:
-                        st.warning(f"⚠️ No chunks matched '{selected_option}'.")
+                        st.warning(f"No chunks matched '{book_to_delete}'.")
                 except Exception as e:
                     st.error(f"Delete failed: {e}")
