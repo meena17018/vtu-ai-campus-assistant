@@ -1,4 +1,3 @@
-
 import os
 import re
 import time
@@ -17,10 +16,13 @@ st.set_page_config(
     layout="wide"
 )
 
+PDF_STORAGE_DIR = os.environ.get("PDF_STORAGE_DIR", "/tmp/vtu_pdfs")
+os.makedirs(PDF_STORAGE_DIR, exist_ok=True)
+
+
 @st.cache_resource
 def load_system():
     import zipfile
-    import stat
 
     db_dir = os.environ.get("VECTOR_DB_DIR", "/tmp/vector_db")
     os.makedirs(db_dir, exist_ok=True)
@@ -51,16 +53,7 @@ def load_system():
     api_key = os.environ.get("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY", "")
     client = genai.Client(api_key=api_key)
     return model, collection, documents, metadatas, bm25, client
-    
 
-
-def index_uploaded_pdf(uploaded_file, subject_name, model, collection):
-    pdf_bytes = uploaded_file.read()
-    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-    book_name = os.path.splitext(uploaded_file.name)[0]
-    os.makedirs(PDF_STORAGE_DIR, exist_ok=True)
-    with open(os.path.join(PDF_STORAGE_DIR, f"{book_name}.pdf"), "wb") as f:
-        f.write(pdf_bytes)
 
 STOPWORDS = {
     "what", "is", "are", "the", "a", "an", "of", "in", "to", "for", "and",
@@ -68,11 +61,11 @@ STOPWORDS = {
     "with", "between", "difference", "short", "notes", "vtu", "question", "how", "why"
 }
 
-def hybrid_retrieve(query, model, collection, documents, metadatas, bm25, top_k=6, max_distance=0.58):
+
+def hybrid_retrieve(query, model, collection, documents, metadatas, bm25, top_k=4, max_distance=0.58):
     if collection.count() == 0:
         return [], 0.0
 
-    # Split multi-part questions so every sub-question retrieves relevant textbook chunks
     sub_queries = [q.strip() for q in re.split(r"[?.]|\band\b", query) if len(q.strip()) > 6]
     if not sub_queries:
         sub_queries = [query]
@@ -82,11 +75,11 @@ def hybrid_retrieve(query, model, collection, documents, metadatas, bm25, top_k=
     combined = {}
     best_distance = 1.0
 
-    for sq in sub_queries[:4]:
+    for sq in sub_queries[:3]:
         vector = model.encode(sq, normalize_embeddings=True)
         semantic = collection.query(
             query_embeddings=[vector.tolist()],
-            n_results=min(4, collection.count()),
+            n_results=min(3, collection.count()),
             include=["documents", "metadatas", "distances"]
         )
         distances = semantic.get("distances", [[]])[0]
@@ -97,7 +90,6 @@ def hybrid_retrieve(query, model, collection, documents, metadatas, bm25, top_k=
                     meta = semantic["metadatas"][0][i]
                     combined[doc[:120]] = {"text": doc, "metadata": meta}
 
-    # Boost exact keyword matches via BM25
     if bm25 is not None and documents:
         q_tokens = [w for w in re.findall(r"\w+", query.lower()) if w not in STOPWORDS and len(w) > 2]
         if q_tokens:
@@ -114,6 +106,7 @@ def hybrid_retrieve(query, model, collection, documents, metadatas, bm25, top_k=
 
     return list(combined.values())[:top_k], best_similarity
 
+
 def format_context(results):
     context = ""
     sources = []
@@ -127,21 +120,23 @@ def format_context(results):
         sources.append((book, subject, page, doc))
     return context, sources
 
+
 def generate_synthesized_answer(client, prompt, retrieved_sources):
-    for model_name in ["gemini-3.8-flash", "gemini-3-flash-preview"]:
+    last_error = ""
+    for model_name in ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"]:
         try:
+            cfg = {"temperature": 0.3, "max_output_tokens": 1800}
+            if "2.5" in model_name:
+                cfg["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
             response = client.models.generate_content(
                 model=model_name,
                 contents=prompt,
-                config=types.GenerateContentConfig(
-                    temperature=0.35,
-                    max_output_tokens=2048,
-                    http_options=types.HttpOptions(timeout=20000)
-                )
+                config=types.GenerateContentConfig(**cfg)
             )
             if response and response.text:
                 return response.text
-        except Exception:
+        except Exception as e:
+            last_error = str(e)
             continue
 
     summary_points = []
@@ -149,9 +144,10 @@ def generate_synthesized_answer(client, prompt, retrieved_sources):
         clean = " ".join(doc.split())
         summary_points.append(f"- **Key Concept ({book}, p.{page}):** {clean[:350]}...")
     return (
-        "⚠️ *API busy — showing structured textbook takeaways:*\n\n"
+        f"⚠️ *API busy ({last_error}) — showing structured textbook takeaways:*\n\n"
         + "\n".join(summary_points)
     )
+
 
 def build_qa_pdf(topic, marks_label, qa_markdown):
     clean_lines = [
@@ -215,6 +211,7 @@ def build_qa_pdf(topic, marks_label, qa_markdown):
     )
     return bytes(pdf_bytes)
 
+
 # --- UI HEADER ---
 st.title("🎓 VTU Campus Knowledge Assistant")
 st.caption("Dual-Pane Grounded AI: Verbatim VTU Textbook Evidence + Structured Synthesized Explanation.")
@@ -250,7 +247,7 @@ if page == "Ask Your Doubt":
         else:
             with st.spinner("Retrieving textbook passages & synthesizing explanation..."):
                 results, match_score = hybrid_retrieve(
-                    question, model, collection, documents, metadatas, bm25, top_k=6
+                    question, model, collection, documents, metadatas, bm25, top_k=4
                 )
                 if not results:
                     st.error(f"🚫 **No answer found in the uploaded textbooks.** (Top Match Score: {match_score}%)")
@@ -309,7 +306,7 @@ elif page == "Generate Exam Answers":
         else:
             with st.spinner("Generating structured VTU answer..."):
                 results, match_score = hybrid_retrieve(
-                    exam_q, model, collection, documents, metadatas, bm25, top_k=6
+                    exam_q, model, collection, documents, metadatas, bm25, top_k=4
                 )
                 if not results:
                     st.error(f"🚫 **No answer found in the uploaded textbooks.** (Top Match Score: {match_score}%)")
@@ -363,7 +360,7 @@ elif page == "Answer Paper Evaluation":
         else:
             with st.spinner("Checking textbook & reading handwritten sheet..."):
                 results, match_score = hybrid_retrieve(
-                    eval_question, model, collection, documents, metadatas, bm25, top_k=6
+                    eval_question, model, collection, documents, metadatas, bm25, top_k=4
                 )
                 if not results:
                     st.error(f"🚫 **No reference answer found in the uploaded textbooks for this question.** (Match Score: {match_score}%)")
@@ -391,7 +388,7 @@ elif page == "Answer Paper Evaluation":
                         file_bytes = uploaded_sheet.getvalue()
                         mime_type = uploaded_sheet.type
                         response = client.models.generate_content(
-                            model=os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"),
+                            model="gemini-2.5-flash",
                             contents=[
                                 types.Part.from_bytes(data=file_bytes, mime_type=mime_type),
                                 grading_prompt
@@ -468,7 +465,7 @@ elif page == "Generate PDF Notes":
                 status_box.info(f"Reading & analyzing Q{idx}/{len(st.session_state.pdf_questions)}: {q_text} ({m_text})...")
 
                 results, match_score = hybrid_retrieve(
-                    q_text, model, collection, documents, metadatas, bm25, top_k=6
+                    q_text, model, collection, documents, metadatas, bm25, top_k=4
                 )
 
                 if not results:
@@ -645,13 +642,6 @@ elif page == "Textbook Management":
                     st.caption(f"Subject: {book_subjects.get(b_name, 'General')} • {cnt} chunks")
 
             st.markdown("")
-            book_to_delete = st.selectbox(
-                "Select a Textbook to Remove:",
-                options=list(book_counts.keys())
-            )
-            st.subheader("🗑️ Delete Indexed Textbook")
-        if metadatas:
-            # Build clean display options from all indexed chunks
             book_options = sorted({
                 f"{(m or {}).get('book', 'Unknown')} ({(m or {}).get('subject', 'General')})"
                 for m in metadatas
@@ -661,12 +651,10 @@ elif page == "Textbook Management":
             if st.button("🗑️ Delete Selected Textbook", type="secondary"):
                 try:
                     all_items = collection.get(include=["metadatas"])
-                    ids_to_delete = []
-                    for doc_id, m in zip(all_items["ids"], all_items["metadatas"] or []):
-                        m = m or {}
-                        label = f"{m.get('book', 'Unknown')} ({m.get('subject', 'General')})"
-                        if label == selected_option:
-                            ids_to_delete.append(doc_id)
+                    ids_to_delete = [
+                        doc_id for doc_id, m in zip(all_items["ids"], all_items["metadatas"] or [])
+                        if f"{(m or {}).get('book', 'Unknown')} ({(m or {}).get('subject', 'General')})" == selected_option
+                    ]
 
                     if ids_to_delete:
                         collection.delete(ids=ids_to_delete)
@@ -678,5 +666,3 @@ elif page == "Textbook Management":
                         st.warning(f"⚠️ No chunks matched '{selected_option}'.")
                 except Exception as e:
                     st.error(f"Delete failed: {e}")
-        else:
-            st.info("No textbooks indexed yet.")
