@@ -628,10 +628,25 @@ elif page == "Textbook Management":
             )
             if st.button("🗑️ Delete Selected Textbook", type="secondary"):
                 try:
-                    collection.delete(where={"book": book_to_delete})
-                    load_system.clear()
-                    st.success(f"Deleted **{book_to_delete}** from Vector DB!")
-                    time.sleep(1)
-                    st.rerun()
+                    before = collection.count()
+                    if book_to_delete == "Unknown":
+                        all_items = collection.get(include=["metadatas"])
+                        legacy_ids = [
+                            doc_id for doc_id, m in zip(all_items["ids"], all_items["metadatas"] or [])
+                            if not m or "book" not in m
+                        ]
+                        if legacy_ids:
+                            collection.delete(ids=legacy_ids)
+                    else:
+                        collection.delete(where={"book": book_to_delete})
+
+                    deleted = before - collection.count()
+                    if deleted > 0:
+                        load_system.clear()
+                        st.success(f"Deleted **{book_to_delete}** ({deleted} chunks) from Vector DB!")
+                        time.sleep(1)
+                        st.rerun()
+                    else:
+                        st.warning(f"No chunks matched '{book_to_delete}'.")
                 except Exception as e:
                     st.error(f"Delete failed: {e}")
