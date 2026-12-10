@@ -373,58 +373,130 @@ def render_auth():
 
     # LEFT PANEL
 
+       # LEFT PANEL - FIXED HTML RENDERING
+
     with left:
 
-        st.markdown("""
-        <div class="login-hero">
+        st.html("""
+        <div style="
+            background: linear-gradient(145deg, #25365B, #17243B);
+            border: 1px solid #405579;
+            border-radius: 22px;
+            padding: 40px 34px;
+            min-height: 535px;
+            font-family: sans-serif;
+            color: white;
+        ">
 
-            <div class="login-kicker">
+            <div style="
+                color: #B9C8E5;
+                font-size: 12px;
+                letter-spacing: 2px;
+                font-weight: bold;
+            ">
                 YOUR PERSONAL ACADEMIC WORKSPACE
             </div>
 
-            <div style="font-size:54px; margin-top:18px;">
+            <div style="font-size: 58px; margin-top: 28px;">
                 🎓
             </div>
 
-            <div class="login-title">
-                VTU Campus<br>
-                <span class="login-gradient">
+            <div style="
+                font-size: 38px;
+                line-height: 1.2;
+                font-weight: 800;
+                margin-top: 15px;
+            ">
+                VTU Campus
+
+                <br>
+
+                <span style="
+                    background: linear-gradient(90deg,#B9A9FF,#83D2FF);
+                    -webkit-background-clip: text;
+                    -webkit-text-fill-color: transparent;
+                ">
                     Knowledge Assistant
                 </span>
             </div>
 
-            <div class="login-desc">
-                A smarter way to learn, practise and prepare
-                for your VTU examinations with AI assistance
-                grounded in your uploaded textbooks.
+            <div style="
+                color: #C4D0E4;
+                font-size: 15px;
+                line-height: 1.9;
+                margin-top: 22px;
+                margin-bottom: 28px;
+            ">
+                Your intelligent academic companion.
+
+                <br>
+
+                Learn smarter, prepare better and excel
+                in your VTU examinations with
+                textbook-grounded AI assistance.
             </div>
 
-            <div class="login-feature">
-                <span class="login-icon">📚</span>
-                <span>Ask doubts using VTU textbook content</span>
+            <div style="
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                margin: 20px 0;
+                font-size: 14px;
+                color: #EDF2FC;
+            ">
+                <span style="font-size: 23px;">📚</span>
+                Ask doubts from VTU textbooks
             </div>
 
-            <div class="login-feature">
-                <span class="login-icon">✨</span>
-                <span>Generate structured, exam-ready answers</span>
+            <div style="
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                margin: 20px 0;
+                font-size: 14px;
+                color: #EDF2FC;
+            ">
+                <span style="font-size: 23px;">✨</span>
+                Generate exam-ready answers
             </div>
 
-            <div class="login-feature">
-                <span class="login-icon">📝</span>
-                <span>Evaluate handwritten answer papers</span>
+            <div style="
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                margin: 20px 0;
+                font-size: 14px;
+                color: #EDF2FC;
+            ">
+                <span style="font-size: 23px;">📝</span>
+                AI-powered answer paper evaluation
             </div>
 
-            <div class="login-feature">
-                <span class="login-icon">📄</span>
-                <span>Create and download personalised study notes</span>
+            <div style="
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                margin: 20px 0;
+                font-size: 14px;
+                color: #EDF2FC;
+            ">
+                <span style="font-size: 23px;">📄</span>
+                Download personalised study notes
             </div>
 
-            <div class="login-note">
+            <div style="
+                border-top: 1px solid #405579;
+                padding-top: 22px;
+                margin-top: 35px;
+                color: #AFC0DD;
+                font-size: 11px;
+                letter-spacing: 1.5px;
+            ">
                 LEARN SMARTER · PREPARE BETTER · ACHIEVE MORE
             </div>
 
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
 
     # RIGHT PANEL
