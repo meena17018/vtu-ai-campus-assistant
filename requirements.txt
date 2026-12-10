@@ -8,3 +8,4 @@ google-genai
 fpdf2
 Pillow
 PyMuPDF
+numpy
