@@ -7,115 +7,165 @@ import sqlite3
 import fitz
 import streamlit as st
 import chromadb
+
 from sentence_transformers import SentenceTransformer
 from rank_bm25 import BM25Okapi
 from google import genai
 from google.genai import types
 
+
 # ============================================================
-# PAGE CONFIGURATION
+# 1. PAGE CONFIGURATION
 # ============================================================
 
 st.set_page_config(
-    page_title="VTU AI Campus Assistant",
+    page_title="VTU Campus Knowledge Assistant",
     page_icon="🎓",
     layout="wide"
 )
 
+
 # ============================================================
-# CUSTOM WEBSITE THEME
+# 2. PROFESSIONAL WEBSITE THEME
 # ============================================================
 
 st.markdown("""
 <style>
 
 .stApp {
-    background: #171615;
-    color: #f3f1ef;
+    background: #111522;
+    color: #F4F6FC;
 }
 
 [data-testid="stSidebar"] {
-    background: #211f1e;
-    border-right: 1px solid #393635;
+    background: #191F30;
+    border-right: 1px solid #303A50;
 }
 
 h1, h2, h3 {
-    color: #f5f2ef !important;
+    color: #F4F6FC !important;
 }
 
-p, label, .stCaption {
-    color: #d2ceca;
+p, label {
+    color: #C5CDDE;
 }
 
 .stTextInput input,
 .stTextArea textarea,
 [data-baseweb="select"] > div {
-    background: #2b2927 !important;
-    color: #f5f2ef !important;
-    border: 1px solid #514d49 !important;
-    border-radius: 9px !important;
-}
-
-.stButton > button,
-.stFormSubmitButton > button {
-    background: linear-gradient(100deg, #d64b65, #c93450) !important;
+    background: #202A3D !important;
     color: white !important;
-    border: 0 !important;
-    border-radius: 9px !important;
-    padding: 0.55rem 1.15rem !important;
+    border: 1px solid #3A4964 !important;
+    border-radius: 10px !important;
+}
+
+.stButton button,
+.stFormSubmitButton button {
+    background: linear-gradient(110deg,#7563E9,#477CEB) !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 10px !important;
     font-weight: 600 !important;
+    min-height: 43px;
 }
 
-.stButton > button:hover,
-.stFormSubmitButton > button:hover {
-    filter: brightness(1.12);
+.stButton button:hover,
+.stFormSubmitButton button:hover {
+    filter: brightness(1.15);
 }
 
-div[data-testid="stFileUploader"] section {
-    background: #242220;
-    border: 1px dashed #c94b63;
+[data-testid="stFileUploader"] section {
+    background: #202A3D !important;
+    border: 1px dashed #7183B5 !important;
+    border-radius: 13px !important;
+}
+
+[data-testid="stFileUploader"] small {
+    color: #BFC9DD !important;
+}
+
+[data-testid="stMetric"] {
+    background: #202A3D;
+    padding: 15px;
     border-radius: 12px;
 }
 
-div[data-testid="stFileUploader"] small {
-    color: #d4cfca !important;
+.login-brand {
+    padding: 45px 35px;
+    background: linear-gradient(
+        145deg,
+        #242C4D,
+        #172A42,
+        #172238
+    );
+    border: 1px solid #394666;
+    border-radius: 22px;
+    min-height: 510px;
 }
 
-.vtu-login-card {
-    max-width: 560px;
-    margin: 5vh auto 0;
-    padding: 2.2rem 2.4rem;
-    background: #211f1e;
-    border: 1px solid #45403d;
-    border-radius: 18px;
-    box-shadow: 0 15px 50px rgba(0,0,0,.28);
+.login-card {
+    padding: 35px 28px;
+    background: #1B2334;
+    border: 1px solid #35415A;
+    border-radius: 22px;
+    min-height: 510px;
 }
 
-.vtu-brand {
-    text-align: center;
-    font-size: 2rem;
+.brand-title {
+    font-size: 37px;
     font-weight: 800;
-    margin-bottom: .3rem;
+    line-height: 1.3;
+    color: white;
 }
 
-.vtu-sub {
+.brand-gradient {
+    background: linear-gradient(
+        90deg,
+        #A89AFF,
+        #6FB9FF
+    );
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.brand-description {
+    color: #B9C5DB;
+    font-size: 15px;
+    line-height: 1.8;
+    margin-top: 18px;
+}
+
+.brand-feature {
+    color: #E3E9F5;
+    padding: 11px 0;
+    font-size: 14px;
+}
+
+.upload-card {
+    background: #1C2639;
+    border: 1px solid #405170;
+    border-radius: 15px;
+    padding: 20px;
+    margin: 12px 0;
+}
+
+.upload-heading {
+    color: #F2F4FF;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.upload-description {
+    color: #AEBBD2;
+    font-size: 14px;
+    margin-top: 7px;
+}
+
+.section-footer {
+    color: #8794AC;
     text-align: center;
-    color: #aaa39d;
-    margin-bottom: 1.7rem;
-}
-
-.vtu-upload-card {
-    background: #242220;
-    border: 1px solid #514943;
-    border-radius: 13px;
-    padding: 1rem 1.2rem;
-    margin: .5rem 0 1rem;
-}
-
-div[data-testid="stMetric"] {
-    background: #242220;
-    padding: 12px;
-    border-radius: 10px;
+    font-size: 12px;
+    margin-top: 25px;
 }
 
 </style>
@@ -123,10 +173,13 @@ div[data-testid="stMetric"] {
 
 
 # ============================================================
-# INDIVIDUAL STUDENT LOGIN SYSTEM
+# 3. STUDENT AUTHENTICATION
 # ============================================================
 
-AUTH_DB = os.environ.get("AUTH_DB_PATH", "vtu_users.db")
+AUTH_DB = os.environ.get(
+    "AUTH_DB_PATH",
+    "vtu_users.db"
+)
 
 
 def auth_db():
@@ -134,24 +187,23 @@ def auth_db():
     with sqlite3.connect(AUTH_DB) as conn:
 
         conn.execute("""
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                email TEXT NOT NULL UNIQUE COLLATE NOCASE,
-                password_hash TEXT NOT NULL,
-                salt TEXT NOT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
+        CREATE TABLE IF NOT EXISTS users(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            salt TEXT NOT NULL
+        )
         """)
 
         conn.execute("""
-            CREATE TABLE IF NOT EXISTS evaluation_history (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_email TEXT NOT NULL,
-                question TEXT,
-                score TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
+        CREATE TABLE IF NOT EXISTS evaluation_history(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_email TEXT,
+            question TEXT,
+            score TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
         """)
 
 
@@ -159,63 +211,57 @@ def hash_password(password, salt=None):
 
     salt = salt or os.urandom(16).hex()
 
-    digest = hashlib.pbkdf2_hmac(
+    hashed = hashlib.pbkdf2_hmac(
         "sha256",
         password.encode(),
         bytes.fromhex(salt),
         310000
     ).hex()
 
-    return digest, salt
+    return hashed, salt
 
 
 def create_user(name, email, password):
 
-    password_hash, salt = hash_password(password)
+    hashed, salt = hash_password(password)
 
     try:
 
         with sqlite3.connect(AUTH_DB) as conn:
 
-            conn.execute(
-                """
-                INSERT INTO users(name,email,password_hash,salt)
-                VALUES(?,?,?,?)
-                """,
-                (
-                    name.strip(),
-                    email.strip().lower(),
-                    password_hash,
-                    salt
-                )
-            )
+            conn.execute("""
+            INSERT INTO users(name,email,password_hash,salt)
+            VALUES(?,?,?,?)
+            """, (
+                name.strip(),
+                email.strip().lower(),
+                hashed,
+                salt
+            ))
 
-        return True, "Account created. You can now log in."
+        return True
 
     except sqlite3.IntegrityError:
 
-        return False, "An account with this email already exists."
+        return False
 
 
 def verify_user(email, password):
 
     with sqlite3.connect(AUTH_DB) as conn:
 
-        row = conn.execute(
-            """
-            SELECT name,email,password_hash,salt
-            FROM users
-            WHERE email=? COLLATE NOCASE
-            """,
-            (email.strip(),)
-        ).fetchone()
+        row = conn.execute("""
+        SELECT name,email,password_hash,salt
+        FROM users
+        WHERE email=?
+        """, (email.strip().lower(),)).fetchone()
 
     if not row:
         return None
 
-    expected, _ = hash_password(password, row[3])
+    hashed, _ = hash_password(password, row[3])
 
-    if hmac.compare_digest(expected, row[2]):
+    if hmac.compare_digest(hashed, row[2]):
 
         return {
             "name": row[0],
@@ -229,29 +275,25 @@ def save_evaluation(email, question, score):
 
     with sqlite3.connect(AUTH_DB) as conn:
 
-        conn.execute(
-            """
-            INSERT INTO evaluation_history(user_email,question,score)
-            VALUES(?,?,?)
-            """,
-            (email, question, score)
+        conn.execute("""
+        INSERT INTO evaluation_history(
+            user_email,question,score
         )
+        VALUES(?,?,?)
+        """, (email, question, score))
 
 
 def get_history(email):
 
     with sqlite3.connect(AUTH_DB) as conn:
 
-        return conn.execute(
-            """
-            SELECT question,score,created_at
-            FROM evaluation_history
-            WHERE user_email=?
-            ORDER BY id DESC
-            LIMIT 20
-            """,
-            (email,)
-        ).fetchall()
+        return conn.execute("""
+        SELECT question,score,created_at
+        FROM evaluation_history
+        WHERE user_email=?
+        ORDER BY id DESC
+        LIMIT 20
+        """, (email,)).fetchall()
 
 
 auth_db()
@@ -264,149 +306,242 @@ if "auth_view" not in st.session_state:
 
 
 # ============================================================
-# LOGIN AND SIGNUP PAGE
+# 4. LOGIN PAGE
 # ============================================================
 
 def render_auth():
 
-    st.markdown(
-        '<div class="vtu-login-card">',
-        unsafe_allow_html=True
+    left, right = st.columns(
+        [1.1, 1],
+        gap="large"
     )
 
-    st.markdown(
-        '<div class="vtu-brand">🎓 VTU Campus Knowledge Assistant</div>',
-        unsafe_allow_html=True
-    )
+    with left:
 
-    st.markdown(
-        '<div class="vtu-sub">Your personal AI-powered VTU study companion</div>',
-        unsafe_allow_html=True
-    )
+        st.markdown("""
+        <div class="login-brand">
 
-    if st.session_state.auth_view == "signup":
+            <div style="font-size:55px;">🎓</div>
 
-        st.subheader("Create your student account")
+            <div class="brand-title">
+                VTU Campus<br>
+                <span class="brand-gradient">
+                    Knowledge Assistant
+                </span>
+            </div>
 
-        with st.form("signup_form"):
+            <div class="brand-description">
+                Your intelligent academic companion.
+                Learn smarter, prepare better and excel
+                in your VTU examinations with
+                textbook-grounded AI assistance.
+            </div>
 
-            name = st.text_input(
-                "Full name",
-                placeholder="Enter your name"
+            <br>
+
+            <div class="brand-feature">
+                📚 &nbsp; Ask doubts from VTU textbooks
+            </div>
+
+            <div class="brand-feature">
+                ✨ &nbsp; Generate exam-ready answers
+            </div>
+
+            <div class="brand-feature">
+                📝 &nbsp; Evaluate handwritten answer papers
+            </div>
+
+            <div class="brand-feature">
+                📄 &nbsp; Generate personalized study notes
+            </div>
+
+            <br>
+
+            <div style="color:#9CAFD0;font-size:12px;">
+                YOUR LEARNING. YOUR ACCOUNT. YOUR PROGRESS.
+            </div>
+
+        </div>
+        """, unsafe_allow_html=True)
+
+    with right:
+
+        st.markdown(
+            '<div class="login-card">',
+            unsafe_allow_html=True
+        )
+
+        if st.session_state.auth_view == "login":
+
+            st.markdown(
+                "## Welcome Back 👋"
             )
 
-            email = st.text_input(
-                "Email address",
-                placeholder="student@example.com"
+            st.caption(
+                "Sign in to continue your academic journey."
             )
 
-            password = st.text_input(
-                "Create password",
-                type="password"
-            )
+            with st.form("login_form"):
 
-            confirm = st.text_input(
-                "Confirm password",
-                type="password"
-            )
+                email = st.text_input(
+                    "Email Address",
+                    placeholder="Enter your email"
+                )
 
-            submitted = st.form_submit_button(
-                "Create Account",
-                use_container_width=True
-            )
+                password = st.text_input(
+                    "Password",
+                    type="password",
+                    placeholder="Enter your password"
+                )
 
-        if submitted:
+                submitted = st.form_submit_button(
+                    "Sign In →",
+                    use_container_width=True
+                )
 
-            if not name.strip() or not email.strip() or not password:
+            if submitted:
 
-                st.error("Please complete all fields.")
+                user = verify_user(email, password)
 
-            elif not re.match(
-                r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
-                email.strip()
-            ):
+                if user:
 
-                st.error("Enter a valid email address.")
+                    st.session_state.authenticated_user = user
 
-            elif len(password) < 8:
-
-                st.error("Use a password with at least 8 characters.")
-
-            elif password != confirm:
-
-                st.error("Passwords do not match.")
-
-            else:
-
-                ok, msg = create_user(name, email, password)
-
-                if ok:
-                    st.success(msg)
-                    st.session_state.auth_view = "login"
                     st.rerun()
 
                 else:
-                    st.error(msg)
 
-        if st.button(
-            "Already have an account? Log in",
-            use_container_width=True
-        ):
+                    st.error(
+                        "Invalid email or password."
+                    )
 
-            st.session_state.auth_view = "login"
-            st.rerun()
+            st.markdown("---")
 
-    else:
-
-        st.subheader("Welcome back, Student!")
-
-        with st.form("login_form"):
-
-            email = st.text_input(
-                "Email address",
-                placeholder="Enter your registered email"
+            st.write(
+                "New to VTU Campus Knowledge Assistant?"
             )
 
-            password = st.text_input(
-                "Password",
-                type="password",
-                placeholder="Enter your password"
-            )
-
-            submitted = st.form_submit_button(
-                "Login",
+            if st.button(
+                "Create Student Account",
                 use_container_width=True
-            )
+            ):
 
-        if submitted:
+                st.session_state.auth_view = "signup"
 
-            user = verify_user(email, password)
-
-            if user:
-
-                st.session_state.authenticated_user = user
                 st.rerun()
 
-            else:
+        else:
 
-                st.error("Incorrect email or password.")
+            st.markdown(
+                "## Create Your Account"
+            )
 
-        if st.button(
-            "New student? Create an account",
-            use_container_width=True
-        ):
+            st.caption(
+                "Create your personal student account."
+            )
 
-            st.session_state.auth_view = "signup"
-            st.rerun()
+            with st.form("signup_form"):
 
-    st.markdown("</div>", unsafe_allow_html=True)
+                name = st.text_input(
+                    "Full Name"
+                )
 
-    st.caption("Your account is individual. Keep your password private.")
+                email = st.text_input(
+                    "Email Address"
+                )
+
+                password = st.text_input(
+                    "Create Password",
+                    type="password"
+                )
+
+                confirm = st.text_input(
+                    "Confirm Password",
+                    type="password"
+                )
+
+                submitted = st.form_submit_button(
+                    "Create Account →",
+                    use_container_width=True
+                )
+
+            if submitted:
+
+                if not name.strip() or not email.strip():
+
+                    st.error(
+                        "Please complete all fields."
+                    )
+
+                elif not re.match(
+                    r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
+                    email.strip()
+                ):
+
+                    st.error(
+                        "Enter a valid email address."
+                    )
+
+                elif len(password) < 8:
+
+                    st.error(
+                        "Password must contain at least 8 characters."
+                    )
+
+                elif password != confirm:
+
+                    st.error(
+                        "Passwords do not match."
+                    )
+
+                else:
+
+                    if create_user(
+                        name,
+                        email,
+                        password
+                    ):
+
+                        st.success(
+                            "Account created successfully!"
+                        )
+
+                        st.session_state.auth_view = "login"
+
+                        st.rerun()
+
+                    else:
+
+                        st.error(
+                            "Email already registered."
+                        )
+
+            if st.button(
+                "← Back to Login",
+                use_container_width=True
+            ):
+
+                st.session_state.auth_view = "login"
+
+                st.rerun()
+
+        st.markdown(
+            '<div class="section-footer">'
+            'VTU Campus Knowledge Assistant'
+            '</div>',
+            unsafe_allow_html=True
+        )
+
+        st.markdown(
+            '</div>',
+            unsafe_allow_html=True
+        )
 
 
 if not st.session_state.authenticated_user:
 
     render_auth()
+
     st.stop()
 
 
@@ -414,28 +549,21 @@ user = st.session_state.authenticated_user
 
 
 # ============================================================
-# RAG SYSTEM
+# 5. LOAD RAG SYSTEM
 # ============================================================
 
 @st.cache_resource
 def load_system():
-
-    import zipfile
-
-    if (
-        os.path.exists("vector_db.zip")
-        and not os.path.exists("./vector_db/chroma.sqlite3")
-    ):
-
-        with zipfile.ZipFile("vector_db.zip", "r") as zf:
-            zf.extractall("./vector_db")
 
     model = SentenceTransformer(
         "sentence-transformers/all-MiniLM-L6-v2"
     )
 
     db = chromadb.PersistentClient(
-        path=os.environ.get("VECTOR_DB_DIR", "./vector_db")
+        path=os.environ.get(
+            "VECTOR_DB_DIR",
+            "./vector_db"
+        )
     )
 
     collection = db.get_or_create_collection(
@@ -453,109 +581,118 @@ def load_system():
     tokenized = [
         re.findall(r"\w+", d.lower())
         for d in documents
-    ] if documents else []
+    ]
 
-    bm25 = BM25Okapi(tokenized) if tokenized else None
+    bm25 = (
+        BM25Okapi(tokenized)
+        if tokenized else None
+    )
 
     api_key = os.environ.get("GEMINI_API_KEY")
 
     if not api_key:
 
         try:
-            api_key = st.secrets.get("GEMINI_API_KEY", "")
+            api_key = st.secrets["GEMINI_API_KEY"]
         except Exception:
-            api_key = ""
+            raise RuntimeError(
+                "GEMINI_API_KEY is not configured."
+            )
 
-    if not api_key:
+    client = genai.Client(
+        api_key=api_key
+    )
 
-        raise RuntimeError(
-            "GEMINI_API_KEY is missing. Add it to Streamlit Secrets."
-        )
+    return (
+        model,
+        collection,
+        documents,
+        metadatas,
+        bm25,
+        client
+    )
 
-    client = genai.Client(api_key=api_key)
 
-    return model, collection, documents, metadatas, bm25, client
+try:
 
+    with st.spinner("Loading VTU knowledge base..."):
+
+        (
+            model,
+            collection,
+            documents,
+            metadatas,
+            bm25,
+            client
+        ) = load_system()
+
+except Exception as e:
+
+    st.error(str(e))
+
+    st.stop()
+
+
+GEMINI_MODEL = os.environ.get(
+    "GEMINI_MODEL",
+    "gemini-2.5-flash"
+)
+
+
+# ============================================================
+# 6. HYBRID RETRIEVAL
+# ============================================================
 
 STOPWORDS = {
-    "what", "is", "are", "the", "a", "an", "of", "in",
-    "to", "for", "and", "or", "explain", "define",
-    "describe", "discuss", "write", "note", "on",
-    "with", "between", "difference", "short", "notes",
-    "vtu", "question", "how", "why"
+    "what", "is", "are", "the", "a", "an",
+    "of", "in", "to", "for", "and", "or",
+    "explain", "define", "describe", "discuss",
+    "write", "note", "on", "with", "between"
 }
 
 
-# ============================================================
-# HYBRID SEARCH
-# ============================================================
-
-def hybrid_retrieve(
-    query,
-    model,
-    collection,
-    documents,
-    metadatas,
-    bm25,
-    top_k=6,
-    max_distance=0.58
-):
+def hybrid_retrieve(query, top_k=6):
 
     if collection.count() == 0:
-        return [], 0.0
-
-    sub_queries = [
-        q.strip()
-        for q in re.split(r"[?.]|\band\b", query)
-        if len(q.strip()) > 6
-    ]
-
-    if not sub_queries:
-        sub_queries = [query]
-
-    if query not in sub_queries:
-        sub_queries.insert(0, query)
+        return []
 
     combined = {}
-    best_distance = 1.0
 
-    for sq in sub_queries[:4]:
+    vector = model.encode(
+        query,
+        normalize_embeddings=True
+    )
 
-        vector = model.encode(
-            sq,
-            normalize_embeddings=True
-        )
+    semantic = collection.query(
+        query_embeddings=[vector.tolist()],
+        n_results=min(6, collection.count()),
+        include=[
+            "documents",
+            "metadatas",
+            "distances"
+        ]
+    )
 
-        semantic = collection.query(
-            query_embeddings=[vector.tolist()],
-            n_results=min(4, collection.count()),
-            include=["documents", "metadatas", "distances"]
-        )
+    for i, doc in enumerate(
+        semantic["documents"][0]
+    ):
 
-        distances = semantic.get("distances", [[]])[0]
+        distance = semantic["distances"][0][i]
 
-        if distances:
+        if distance <= 0.65:
 
-            best_distance = min(
-                best_distance,
-                min(distances)
-            )
+            combined[doc[:120]] = {
+                "text": doc,
+                "metadata": semantic["metadatas"][0][i]
+            }
 
-            for i, doc in enumerate(
-                semantic["documents"][0]
-            ):
-
-                if distances[i] <= max_distance:
-
-                    combined[doc[:120]] = {
-                        "text": doc,
-                        "metadata": semantic["metadatas"][0][i]
-                    }
-
-    if bm25 is not None and documents:
+    if bm25 and documents:
 
         tokens = [
-            w for w in re.findall(r"\w+", query.lower())
+            w for w in re.findall(
+                r"\w+",
+                query.lower()
+            )
             if w not in STOPWORDS and len(w) > 2
         ]
 
@@ -563,13 +700,15 @@ def hybrid_retrieve(
 
             scores = bm25.get_scores(tokens)
 
-            for idx in sorted(
+            indexes = sorted(
                 range(len(scores)),
                 key=lambda i: scores[i],
                 reverse=True
-            )[:3]:
+            )[:4]
 
-                if scores[idx] > 2.5:
+            for idx in indexes:
+
+                if scores[idx] > 2:
 
                     doc = documents[idx]
 
@@ -578,16 +717,11 @@ def hybrid_retrieve(
                         "metadata": metadatas[idx]
                     }
 
-    score = max(
-        0.0,
-        round((1.0 - best_distance) * 100, 1)
-    )
-
-    return list(combined.values())[:top_k], score
+    return list(combined.values())[:top_k]
 
 
 # ============================================================
-# FORMAT TEXTBOOK CONTEXT
+# 7. FORMAT TEXTBOOK CONTEXT
 # ============================================================
 
 def format_context(results):
@@ -599,226 +733,118 @@ def format_context(results):
 
         meta = item["metadata"] or {}
 
-        book = meta.get("book", "VTU Textbook")
-        subject = meta.get("subject", "General")
-        page = meta.get("page", "Unknown")
+        book = meta.get(
+            "book_title",
+            meta.get("book", "VTU Textbook")
+        )
 
-        doc = item["text"]
+        subject = meta.get(
+            "subject",
+            "General"
+        )
+
+        page = meta.get(
+            "page",
+            "Unknown"
+        )
+
+        text = item["text"]
 
         context += f"""
-[Source {i}]
+SOURCE {i}
 Book: {book}
 Subject: {subject}
 Page: {page}
-Content: {doc}
+Content: {text}
+
 """
 
         sources.append(
-            (book, subject, page, doc)
+            (book, subject, page, text)
         )
 
     return context, sources
 
 
 # ============================================================
-# GEMINI ANSWER GENERATION
+# 8. GEMINI ANSWER GENERATION
 # ============================================================
 
-def generate_synthesized_answer(
-    client,
-    prompt,
-    retrieved_sources
-):
+def generate_answer(prompt):
 
-    for model_name in [
-        os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"),
-        "gemini-3-flash-preview"
-    ]:
+    response = client.models.generate_content(
+        model=GEMINI_MODEL,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            temperature=0.3,
+            max_output_tokens=4096
+        )
+    )
 
-        try:
-
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    temperature=0.35,
-                    max_output_tokens=2048,
-                    http_options=types.HttpOptions(
-                        timeout=30000
-                    )
-                )
-            )
-
-            if response and response.text:
-                return response.text
-
-        except Exception:
-            continue
-
-    points = []
-
-    for book, subject, page, doc in retrieved_sources[:3]:
-
-        points.append(
-            f"- **{book}, p.{page}:** "
-            f"{' '.join(doc.split())[:350]}..."
+    if not response or not response.text:
+        raise RuntimeError(
+            "Gemini returned an empty response."
         )
 
-    return (
-        "⚠️ AI service is busy. "
-        "Here are the retrieved textbook passages:\n\n"
-        + "\n".join(points)
-    )
+    return response.text
 
 
 # ============================================================
-# PDF GENERATION
-# ============================================================
-
-def build_qa_pdf(topic, marks_label, qa_markdown):
-
-    lines = [
-        "VTU CAMPUS KNOWLEDGE ASSISTANT - EXAM STUDY NOTES",
-        f"TOPIC: {topic.upper()}",
-        f"WEIGHTAGE: {marks_label.upper()}",
-        "=" * 64,
-        ""
-    ]
-
-    for raw in qa_markdown.splitlines():
-
-        line = re.sub(
-            r"[#*>`]",
-            "",
-            raw
-        ).strip().encode(
-            "latin-1",
-            "replace"
-        ).decode("latin-1")
-
-        while len(line) > 84:
-
-            cut = line.rfind(" ", 0, 84)
-
-            if cut < 1:
-                cut = 84
-
-            lines.append(line[:cut])
-            line = line[cut:].strip()
-
-        lines.append(line)
-
-    pages = [
-        lines[i:i + 44]
-        for i in range(0, max(1, len(lines)), 44)
-    ]
-
-    kids = " ".join(
-        f"{4 + i * 2} 0 R"
-        for i in range(len(pages))
-    )
-
-    objects = [
-        "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
-        f"2 0 obj\n<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>\nendobj\n",
-        "3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
-    ]
-
-    for i, page_lines in enumerate(pages):
-
-        page_no = 4 + i * 2
-        content_no = 5 + i * 2
-
-        cmds = [
-            "BT",
-            "/F1 10 Tf",
-            "45 750 Td",
-            "14 TL"
-        ]
-
-        for line in page_lines:
-
-            escaped = (
-                line.replace("\\", "\\\\")
-                .replace("(", "\\(")
-                .replace(")", "\\)")
-            )
-
-            cmds.extend([
-                f"({escaped}) Tj",
-                "T*"
-            ])
-
-        cmds.append("ET")
-
-        stream = "\n".join(cmds)
-
-        objects.append(
-            f"{page_no} 0 obj\n"
-            f"<< /Type /Page /Parent 2 0 R "
-            f"/MediaBox [0 0 612 792] "
-            f"/Resources << /Font << /F1 3 0 R >> >> "
-            f"/Contents {content_no} 0 R >>\n"
-            f"endobj\n"
-        )
-
-        objects.append(
-            f"{content_no} 0 obj\n"
-            f"<< /Length {len(stream)} >>\n"
-            f"stream\n{stream}\nendstream\n"
-            f"endobj\n"
-        )
-
-    pdf = bytearray(b"%PDF-1.4\n")
-    offsets = [0]
-
-    for obj in objects:
-
-        offsets.append(len(pdf))
-        pdf.extend(obj.encode("latin-1"))
-
-    xref = len(pdf)
-
-    pdf.extend(
-        f"xref\n0 {len(objects) + 1}\n".encode("latin-1")
-    )
-
-    pdf.extend(b"0000000000 65535 f \n")
-
-    for off in offsets[1:]:
-
-        pdf.extend(
-            f"{off:010d} 00000 n \n".encode("latin-1")
-        )
-
-    pdf.extend(
-        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
-        f"startxref\n{xref}\n%%EOF".encode("latin-1")
-    )
-
-    return bytes(pdf)
-
-
-# ============================================================
-# DISPLAY TEXTBOOK SOURCES
+# 9. DISPLAY SOURCES
 # ============================================================
 
 def show_sources(sources):
 
-    with st.expander("View reference textbook passages"):
+    with st.expander(
+        "📚 View Textbook References"
+    ):
 
-        for book, subj, page, doc in sources:
+        for book, subject, page, text in sources:
 
             st.markdown(
-                f"**{book} ({subj}) — Page {page}**"
+                f"**{book} | {subject} | Page {page}**"
             )
 
-            st.caption(doc)
+            st.write(text)
 
 
 # ============================================================
-# FILE UPLOAD HELPER FOR GEMINI
+# 10. FILE UPLOAD UTILITIES
 # ============================================================
+
+MAX_UPLOAD_MB = 20
+
+
+def validate_upload(uploaded):
+
+    if uploaded is None:
+        return False
+
+    if uploaded.size > MAX_UPLOAD_MB * 1024 * 1024:
+
+        st.error(
+            f"{uploaded.name} exceeds the "
+            f"{MAX_UPLOAD_MB} MB upload limit."
+        )
+
+        return False
+
+    allowed = {
+        "application/pdf",
+        "image/png",
+        "image/jpeg"
+    }
+
+    if uploaded.type not in allowed:
+
+        st.error(
+            "Unsupported file format."
+        )
+
+        return False
+
+    return True
+
 
 def upload_to_gemini(uploaded):
 
@@ -828,42 +854,34 @@ def upload_to_gemini(uploaded):
     )
 
 
-# ============================================================
-# LOAD APPLICATION
-# ============================================================
+def extract_pdf_text(uploaded):
 
-try:
+    if uploaded.type != "application/pdf":
+        return ""
 
-    with st.spinner(
-        "Loading VTU textbook knowledge base..."
-    ):
-
-        (
-            model,
-            collection,
-            documents,
-            metadatas,
-            bm25,
-            client
-        ) = load_system()
-
-except Exception as exc:
-
-    st.error(f"Could not load the AI system: {exc}")
-
-    st.info(
-        "Check your GEMINI_API_KEY, installed packages "
-        "and vector database."
+    pdf = fitz.open(
+        stream=uploaded.getvalue(),
+        filetype="pdf"
     )
 
-    st.stop()
+    pages = []
+
+    for page in pdf:
+
+        pages.append(
+            page.get_text("text")
+        )
+
+    return "\n".join(pages)
 
 
 # ============================================================
-# MAIN WEBSITE HEADER
+# 11. WEBSITE HEADER
 # ============================================================
 
-st.title("🎓 VTU Campus Knowledge Assistant")
+st.title(
+    "🎓 VTU Campus Knowledge Assistant"
+)
 
 st.caption(
     "Dual-Pane Grounded AI: Verbatim VTU Textbook Evidence "
@@ -872,31 +890,32 @@ st.caption(
 
 
 # ============================================================
-# SIDEBAR NAVIGATION
+# 12. SIDEBAR
 # ============================================================
 
-st.sidebar.title("🧭 Navigation")
-
-st.sidebar.markdown(
-    f"**Signed in as:** {user['name']}"
+st.sidebar.title(
+    "🧭 Navigation"
 )
 
-st.sidebar.caption(user["email"])
+st.sidebar.markdown(
+    f"### Welcome, {user['name']}!"
+)
 
+st.sidebar.caption(
+    user["email"]
+)
 
 if st.sidebar.button(
-    "Log out",
+    "Logout",
     use_container_width=True
 ):
 
     st.session_state.authenticated_user = None
-    st.session_state.auth_view = "login"
 
     st.rerun()
 
 
 st.sidebar.markdown("---")
-
 
 page = st.sidebar.radio(
     "Choose a feature",
@@ -909,7 +928,6 @@ page = st.sidebar.radio(
     ]
 )
 
-
 st.sidebar.markdown("---")
 
 st.sidebar.success(
@@ -918,894 +936,711 @@ st.sidebar.success(
 
 
 # ============================================================
-# FEATURE 1: ASK YOUR DOUBT
+# 13. ASK YOUR DOUBT
 # ============================================================
 
 if page == "Ask Your Doubt":
 
-    st.header("💬 Ask Your Academic Doubt")
+    st.header(
+        "💬 Ask Your Academic Doubt"
+    )
 
     question = st.text_area(
-        "Enter your VTU question:",
-        placeholder="e.g., Define AI or Explain Software Project Management"
+        "Enter your VTU question",
+        placeholder="Explain Software Project Management."
     )
 
     if st.button(
-        "✨ Generate Dual Answer",
-        type="primary"
+        "✨ Generate Dual Answer"
     ):
 
         if not question.strip():
 
-            st.warning("Please enter a question.")
+            st.warning(
+                "Enter a question."
+            )
 
         else:
 
             with st.spinner(
-                "Retrieving textbook passages and generating explanation..."
+                "Searching textbooks..."
             ):
 
-                results, match_score = hybrid_retrieve(
-                    question,
-                    model,
-                    collection,
-                    documents,
-                    metadatas,
-                    bm25
-                )
+                results = hybrid_retrieve(question)
 
                 if not results:
 
                     st.error(
-                        "🚫 No answer found in the uploaded textbooks. "
-                        f"(Top match: {match_score}%)"
-                    )
-
-                    st.info(
-                        "Upload the relevant textbook in Textbook Management."
+                        "No relevant textbook content found."
                     )
 
                 else:
 
-                    context, sources = format_context(results)
+                    context, sources = format_context(
+                        results
+                    )
 
                     prompt = f"""
-You are a VTU professor.
+Answer the following VTU question using
+only the provided textbook content.
 
-Answer using the textbook context only.
+Give a clear definition, explanation and
+important points.
 
-Give:
-1. A direct definition.
-2. 5-7 clearly explained key points.
-3. A quick exam takeaway.
+Include source book and page references.
 
-Do not invent textbook facts.
-
-If context is unrelated, say no answer was found.
-
-TEXTBOOK CONTEXT:
+TEXTBOOK CONTENT:
 {context}
 
-STUDENT QUESTION:
+QUESTION:
 {question}
 """
 
-                    answer = generate_synthesized_answer(
-                        client,
-                        prompt,
-                        sources
-                    )
+                    answer = generate_answer(prompt)
 
-                    st.success(
-                        "✅ Textbook-grounded answer "
-                        f"(retrieval match: {match_score}%)"
-                    )
-
-                    left, right = st.columns(
-                        2,
-                        gap="large"
-                    )
+                    left, right = st.columns(2)
 
                     with left:
 
                         st.subheader(
-                            "📚 Exact Textbook Evidence"
+                            "📚 Textbook Evidence"
                         )
 
-                        for idx, (book, subj, pg, doc) in enumerate(
-                            sources,
-                            1
-                        ):
-
-                            with st.container(border=True):
-
-                                st.markdown(
-                                    f"**Source {idx} — "
-                                    f"{book} ({subj}, Page {pg})**"
-                                )
-
-                                st.write(doc.strip())
+                        show_sources(sources)
 
                     with right:
 
                         st.subheader(
-                            "🤖 AI-Synthesized Answer"
+                            "🤖 AI Answer"
                         )
 
-                        with st.container(border=True):
-
-                            st.markdown(answer)
+                        st.markdown(answer)
 
 
 # ============================================================
-# FEATURE 2: GENERATE EXAM ANSWERS
+# 14. GENERATE EXAM ANSWERS
 # ============================================================
 
 elif page == "Generate Exam Answers":
 
-    st.header("📝 Generate VTU Exam Answers")
+    st.header(
+        "📝 Generate VTU Exam Answers"
+    )
 
-    exam_q = st.text_input(
-        "Enter Exam Question:",
-        placeholder="e.g., Explain David Hooker's seven principles of Software Engineering."
+    question = st.text_area(
+        "Enter your exam question"
     )
 
     marks = st.selectbox(
-        "Marks Weightage:",
-        [
-            "2 Marks",
-            "5 Marks",
-            "8 Marks",
-            "10 Marks"
-        ],
-        index=1
+        "Marks",
+        [2, 5, 8, 10]
     )
 
     if st.button(
-        "✨ Generate Exam-Ready Answer",
-        type="primary"
+        "Generate Exam Answer"
     ):
 
-        if not exam_q.strip():
+        if not question.strip():
 
-            st.warning("Please enter an exam question.")
+            st.warning(
+                "Enter a question."
+            )
 
         else:
 
             with st.spinner(
-                "Generating structured VTU answer..."
+                "Generating exam answer..."
             ):
 
-                results, score = hybrid_retrieve(
-                    exam_q,
-                    model,
-                    collection,
-                    documents,
-                    metadatas,
-                    bm25
-                )
+                results = hybrid_retrieve(question)
 
                 if not results:
 
                     st.error(
-                        "No matching reference found in the textbooks "
-                        f"({score}%)."
+                        "No relevant textbook content found."
                     )
 
                 else:
 
-                    context, sources = format_context(results)
+                    context, sources = format_context(
+                        results
+                    )
 
                     prompt = f"""
-You are an expert VTU professor.
+Write a VTU examination answer
+for {marks} marks.
 
-Write a complete {marks} exam answer.
-
-Use the textbook context below.
+Use the textbook context only.
 
 Include:
-- Subheadings
-- Explained points
-- Textbook page citations
+- Definition
+- Introduction
+- Important points
+- Explanation
+- Conclusion where appropriate
+- Book and page references
 
-If context is unrelated, clearly state that no answer was found.
-
-TEXTBOOK CONTEXT:
+TEXTBOOK:
 {context}
 
-QUESTION ({marks}):
-{exam_q}
+QUESTION:
+{question}
 """
 
-                    st.success(
-                        f"✅ Grounded exam answer (match: {score}%)"
-                    )
+                    answer = generate_answer(prompt)
 
-                    st.markdown(
-                        generate_synthesized_answer(
-                            client,
-                            prompt,
-                            sources
-                        )
-                    )
+                    st.markdown(answer)
 
                     show_sources(sources)
 
 
 # ============================================================
-# FEATURE 3: ANSWER PAPER EVALUATION
+# 15. ANSWER PAPER EVALUATION
 # ============================================================
 
 elif page == "Answer Paper Evaluation":
 
-    st.header("✅ AI Answer Paper Evaluation")
-
-    st.caption(
-        "Upload your question paper and handwritten answer sheet. "
-        "The AI will identify the questions and assess your answers "
-        "using the indexed VTU textbooks."
+    st.header(
+        "📊 AI Answer Paper Evaluation"
     )
 
-    # QUESTION PAPER UPLOAD BLOCK
+    st.write(
+        "Evaluate your handwritten answers using "
+        "your uploaded VTU question paper and textbook references."
+    )
+
+    # QUESTION PAPER BLOCK
 
     st.markdown("""
-    <div class="vtu-upload-card">
+    <div class="upload-card">
 
-        <h3>📄 Step 1 — Upload Your Question Paper</h3>
+        <div class="upload-heading">
+            📄 Step 1: Upload Your Question Paper
+        </div>
 
-        <p>
-        Ask us to upload the question paper.
-        Upload the question paper as a PDF or image
-        so the AI can identify the questions.
-        </p>
+        <div class="upload-description">
+            Ask us to upload the question paper.
+            Upload the complete question paper in PDF
+            or image format. The AI will identify
+            questions and their marks.
+        </div>
 
     </div>
     """, unsafe_allow_html=True)
 
-
-    uploaded_question_paper = st.file_uploader(
+    question_paper = st.file_uploader(
         "Ask us to upload the question paper",
         type=["pdf", "png", "jpg", "jpeg"],
-        key="question_paper_uploader",
-        help="Accepted formats: PDF, PNG, JPG and JPEG."
+        key="question_paper",
+        help="Upload the original VTU question paper."
     )
 
-
-    if uploaded_question_paper:
+    if question_paper:
 
         st.success(
-            f"Question paper selected: "
-            f"{uploaded_question_paper.name}"
+            f"Question paper uploaded: {question_paper.name}"
         )
 
-        if uploaded_question_paper.type.startswith("image"):
+        if question_paper.type.startswith("image"):
 
             st.image(
-                uploaded_question_paper,
-                caption="Uploaded question paper",
+                question_paper,
+                caption="Question Paper Preview",
                 use_container_width=True
             )
 
+        else:
 
-    # ANSWER SHEET UPLOAD BLOCK
+            st.info(
+                "PDF question paper ready for processing."
+            )
+
 
     st.markdown("""
-    <div class="vtu-upload-card">
+    <div class="upload-card">
 
-        <h3>📝 Step 2 — Upload Your Handwritten Answer Sheet</h3>
+        <div class="upload-heading">
+            📝 Step 2: Upload Your Answer Sheet
+        </div>
 
-        <p>
-        Upload clear photos or a scanned PDF of your answers.
-        </p>
+        <div class="upload-description">
+            Upload your handwritten answer sheet.
+            Make sure your handwriting and question
+            numbers are clearly visible.
+        </div>
 
     </div>
     """, unsafe_allow_html=True)
 
 
-    uploaded_sheet = st.file_uploader(
-        "Upload Handwritten Answer Sheet (PDF, PNG, JPG or JPEG)",
+    answer_sheet = st.file_uploader(
+        "Upload your handwritten answer sheet",
         type=["pdf", "png", "jpg", "jpeg"],
-        key="answer_sheet_uploader"
+        key="answer_sheet",
+        help="Upload your scanned answer sheet."
     )
 
+    if answer_sheet:
 
-    if uploaded_sheet and uploaded_sheet.type.startswith("image"):
-
-        st.image(
-            uploaded_sheet,
-            caption="Uploaded handwritten answer sheet",
-            use_container_width=True
+        st.success(
+            f"Answer sheet uploaded: {answer_sheet.name}"
         )
 
+        if answer_sheet.type.startswith("image"):
+
+            st.image(
+                answer_sheet,
+                caption="Answer Sheet Preview",
+                use_container_width=True
+            )
+
+        else:
+
+            st.info(
+                "PDF answer sheet ready for evaluation."
+            )
+
+
+    st.markdown("---")
 
     max_marks = st.selectbox(
-        "Maximum Marks (per question, if applicable):",
-        [2, 5, 8, 10, 15],
-        index=1
+        "Default marks per question",
+        [2, 5, 8, 10, 15]
     )
 
-
-    extra_instructions = st.text_area(
-        "Optional instructions",
-        placeholder="e.g., Evaluate only Questions 1(a), 1(b) and 2(a)."
+    instructions = st.text_area(
+        "Additional instructions (optional)",
+        placeholder="Example: Evaluate only Questions 1 to 5."
     )
 
 
     # EVALUATION BUTTON
 
     if st.button(
-        "📊 Evaluate My Answer Paper",
-        type="primary"
+        "🚀 Evaluate My Answer Paper",
+        type="primary",
+        use_container_width=True
     ):
 
-        if uploaded_question_paper is None:
+        if not question_paper:
 
             st.warning(
-                "Please upload your question paper first."
+                "Please upload your question paper."
             )
 
-        elif uploaded_sheet is None:
+        elif not answer_sheet:
 
             st.warning(
-                "Please upload your handwritten answer sheet."
+                "Please upload your answer sheet."
             )
+
+        elif not validate_upload(question_paper):
+
+            st.stop()
+
+        elif not validate_upload(answer_sheet):
+
+            st.stop()
 
         else:
 
             try:
 
                 with st.spinner(
-                    "Reading both documents, retrieving textbook "
-                    "references and evaluating..."
+                    "Reading question paper..."
                 ):
 
-                    # READ QUESTION PAPER
-
-                    extraction_prompt = """
-Read this uploaded question paper carefully.
-
-Transcribe every visible question and sub-question.
-
-Preserve question numbering and marks where visible.
-
-If a part is unreadable, mark it [unclear].
-
-Return only the structured transcription.
-"""
-
-                    q_response = client.models.generate_content(
-
-                        model=os.environ.get(
-                            "GEMINI_MODEL",
-                            "gemini-3.8-flash"
-                        ),
-
-                        contents=[
-                            upload_to_gemini(
-                                uploaded_question_paper
-                            ),
-                            extraction_prompt
-                        ]
+                    question_text = extract_pdf_text(
+                        question_paper
                     )
 
+                    # For image question papers, use Gemini OCR.
 
-                    extracted_questions = q_response.text or ""
+                    if not question_text.strip():
 
+                        ocr_prompt = """
+Read this VTU question paper carefully.
 
-                    if not extracted_questions.strip():
+Extract all questions and subquestions.
 
-                        raise RuntimeError(
-                            "Could not read the uploaded question paper. "
-                            "Try a clearer scan."
+Preserve:
+- Question numbers
+- Subquestion numbers
+- Marks
+- Instructions
+
+Do not invent missing text.
+Mark unreadable content as [unclear].
+"""
+
+                        ocr_response = client.models.generate_content(
+
+                            model=GEMINI_MODEL,
+
+                            contents=[
+                                upload_to_gemini(question_paper),
+                                ocr_prompt
+                            ]
+
+                        )
+
+                        question_text = (
+                            ocr_response.text or ""
                         )
 
 
-                    st.subheader(
-                        "📄 Questions identified from your paper"
-                    )
+                    if not question_text.strip():
 
-                    st.markdown(extracted_questions)
+                        raise RuntimeError(
+                            "Could not extract the question paper."
+                        )
 
 
-                    # RETRIEVE TEXTBOOK REFERENCES
+                st.success(
+                    "Question paper successfully processed."
+                )
 
-                    search_text = extracted_questions[:5000]
+                with st.expander(
+                    "View Extracted Question Paper"
+                ):
 
-                    results, match_score = hybrid_retrieve(
+                    st.write(question_text)
 
-                        search_text,
-                        model,
-                        collection,
-                        documents,
-                        metadatas,
-                        bm25,
+
+                with st.spinner(
+                    "Retrieving VTU textbook references..."
+                ):
+
+                    results = hybrid_retrieve(
+                        question_text[:5000],
                         top_k=8
                     )
 
-
-                    if not results:
-
-                        st.warning(
-                            "No sufficiently relevant textbook passages "
-                            "were retrieved. Evaluation may be less reliable."
-                        )
-
-                        context, sources = "", []
-
-                    else:
-
-                        context, sources = format_context(results)
+                    context, sources = format_context(
+                        results
+                    )
 
 
-                    # EVALUATION PROMPT
+                with st.spinner(
+                    "Evaluating handwritten answers..."
+                ):
 
-                    grading_prompt = f"""
-You are an objective VTU university examiner.
+                    evaluation_prompt = f"""
+You are an experienced VTU university examiner.
 
-Evaluate the student's uploaded handwritten answer sheet
+Evaluate the student's handwritten answer sheet
 against the uploaded question paper.
 
-First match each answer to the correct question number.
+QUESTION PAPER:
 
-Do not assume a question was attempted if it is not visible.
-
-QUESTION PAPER TRANSCRIPTION:
-
-{extracted_questions}
+{question_text}
 
 
-MAXIMUM MARKS:
+MAXIMUM DEFAULT MARKS:
 
-Use paper marks if clearly printed.
-Otherwise use this guidance: {max_marks}
-
-
-ADDITIONAL STUDENT INSTRUCTIONS:
-
-{extra_instructions or "None"}
+{max_marks}
 
 
-VTU TEXTBOOK REFERENCE MATERIAL:
+ADDITIONAL INSTRUCTIONS:
 
-{context if context else "No matching textbook passages were retrieved. Do not claim textbook verification."}
+{instructions or "None"}
+
+
+RELEVANT VTU TEXTBOOK REFERENCES:
+
+{context if context else "No matching textbook references were retrieved."}
 
 
 STUDENT ANSWER SHEET:
 
-Attached file.
+The attached document is the student's original answer sheet.
 
+EVALUATION REQUIREMENTS:
 
-Return this structure:
+1. Identify each attempted question.
+2. Match answers to the correct question numbers.
+3. Read the student's handwriting carefully.
+4. Award marks based on correctness and completeness.
+5. Identify correct concepts.
+6. Identify missing concepts.
+7. Identify incorrect explanations.
+8. Give a clear reason for every deduction.
+9. Use printed question marks whenever available.
+10. Do not invent answers or award marks for unreadable content.
 
-1. Question-wise evaluation with question number and question.
+REPORT FORMAT:
 
-2. What the student wrote (brief transcription;
-   mark unclear handwriting as [unclear]).
+A. QUESTION-WISE EVALUATION
 
-3. Correct concepts and points present.
+For every attempted question show:
 
-4. Missing or incorrect concepts.
+- Question number
+- Question
+- Student's answer (brief summary)
+- Correct points
+- Missing points
+- Mistakes
+- Marks awarded
+- Maximum marks
 
-5. Marks awarded and reason for each deduction.
-   Use the printed question marks where legible.
+B. MARKS SUMMARY
 
-6. Total marks obtained and total possible marks
-   for the evaluated questions.
+- Total marks obtained
+- Total possible marks
+- Percentage
+- Overall performance
 
-7. Overall feedback and practical VTU exam improvement tips.
+C. IMPROVEMENT SUGGESTIONS
 
-Be fair.
+- Concepts to revise
+- Missing keywords
+- How to improve VTU exam presentation
 
-Do not award marks for content that is not visible.
+D. FINAL FEEDBACK
 
-If handwriting or a page is unreadable, say so.
+Give constructive feedback.
 
-This is an AI practice estimate, not an official VTU result.
+IMPORTANT:
+
+Be fair and objective.
+
+Do not assume unreadable content is correct.
+
+Clearly distinguish textbook-supported feedback
+from general evaluation.
+
+This is an AI practice evaluation,
+not an official VTU result.
 """
 
+                    evaluation_response = client.models.generate_content(
 
-                    # GENERATE EVALUATION
-
-                    eval_response = client.models.generate_content(
-
-                        model=os.environ.get(
-                            "GEMINI_MODEL",
-                            "gemini-3.8-flash"
-                        ),
+                        model=GEMINI_MODEL,
 
                         contents=[
 
-                            upload_to_gemini(
-                                uploaded_question_paper
-                            ),
+                            upload_to_gemini(question_paper),
 
-                            upload_to_gemini(
-                                uploaded_sheet
-                            ),
+                            upload_to_gemini(answer_sheet),
 
-                            grading_prompt
+                            evaluation_prompt
 
                         ],
 
                         config=types.GenerateContentConfig(
 
                             temperature=0.2,
-                            max_output_tokens=4096
+
+                            max_output_tokens=8192
 
                         )
+
                     )
 
 
                     evaluation = (
-                        eval_response.text
-                        or "The AI returned an empty evaluation."
+                        evaluation_response.text or ""
                     )
 
+                    if not evaluation.strip():
 
-                    st.markdown("---")
-
-                    st.subheader(
-                        "📊 Evaluation Report"
-                    )
-
-                    st.markdown(evaluation)
+                        raise RuntimeError(
+                            "Gemini returned an empty evaluation."
+                        )
 
 
-                    # SAVE INDIVIDUAL USER HISTORY
+                st.markdown("---")
 
-                    save_evaluation(
-                        user["email"],
-                        uploaded_question_paper.name,
-                        "See evaluation report"
-                    )
+                st.success(
+                    "Evaluation completed successfully!"
+                )
+
+                st.header(
+                    "📊 Your Evaluation Report"
+                )
+
+                st.markdown(evaluation)
 
 
-                    if sources:
+                save_evaluation(
+                    user["email"],
+                    question_paper.name,
+                    "Evaluation completed"
+                )
 
-                        show_sources(sources)
+
+                if sources:
+
+                    show_sources(sources)
 
 
-            except Exception as exc:
+                st.download_button(
+
+                    "⬇️ Download Evaluation Report",
+
+                    data=evaluation,
+
+                    file_name="VTU_Answer_Evaluation.txt",
+
+                    mime="text/plain"
+
+                )
+
+
+            except Exception as e:
 
                 st.error(
-                    f"Evaluation failed: {exc}"
+                    f"Evaluation failed: {e}"
                 )
 
                 st.info(
-                    "Check that both files are readable PDFs/images "
-                    "and that your Gemini API key has access to "
-                    "a vision-capable model."
+                    "Check your Gemini model access, "
+                    "API quota, document size and file format."
                 )
 
 
-    # INDIVIDUAL EVALUATION HISTORY
+    # STUDENT HISTORY
 
     st.markdown("---")
 
     st.subheader(
-        "🗂️ Your recent evaluation activity"
+        "🗂️ Your Evaluation History"
     )
 
-    history = get_history(user["email"])
-
+    history = get_history(
+        user["email"]
+    )
 
     if history:
 
         for question, score, created in history:
 
-            st.caption(
-                f"{created} · {question} · {score}"
+            st.write(
+                f"📄 {question} | {score} | {created}"
             )
 
     else:
 
         st.caption(
-            "Your evaluation history will appear here "
-            "after your first evaluation."
+            "No evaluation history yet."
         )
 
 
 # ============================================================
-# FEATURE 4: GENERATE PDF NOTES
+# 16. GENERATE PDF NOTES
 # ============================================================
 
 elif page == "Generate PDF Notes":
 
     st.header(
-        "📄 Interactive Q&A Study Notes & PDF Builder"
+        "📄 Generate VTU Study Notes"
     )
 
-    st.caption(
-        "Add questions one by one, choose marks, generate "
-        "textbook-grounded answers and download a combined PDF."
+    question = st.text_area(
+        "Enter questions separated by new lines"
     )
 
+    marks = st.selectbox(
+        "Marks per question",
+        [2, 5, 8, 10]
+    )
 
-    if "pdf_questions" not in st.session_state:
-
-        st.session_state.pdf_questions = []
-
-
-    with st.form(
-        "add_question_form",
-        clear_on_submit=True
+    if st.button(
+        "Generate Study Notes"
     ):
 
-        col1, col2 = st.columns([3, 1])
+        if not question.strip():
 
-        with col1:
-
-            new_q = st.text_input(
-                "Enter Exam Question:",
-                placeholder="e.g., Define Software Engineering and explain its characteristics."
+            st.warning(
+                "Enter your questions."
             )
 
-        with col2:
+        else:
 
-            new_marks = st.selectbox(
-                "Allotted Marks:",
-                [
-                    "2 Marks",
-                    "5 Marks",
-                    "8 Marks",
-                    "10 Marks"
-                ],
-                index=1
-            )
+            questions = [
+                q.strip()
+                for q in question.split("\n")
+                if q.strip()
+            ]
 
-
-        submitted = st.form_submit_button(
-            "➕ Add Question to List"
-        )
-
-
-        if submitted:
-
-            if new_q.strip():
-
-                st.session_state.pdf_questions.append(
-                    {
-                        "question": new_q.strip(),
-                        "marks": new_marks
-                    }
-                )
-
-                st.success(
-                    f"Added question "
-                    f"{len(st.session_state.pdf_questions)}."
-                )
-
-            else:
-
-                st.warning(
-                    "Please type a question."
-                )
-
-
-    if st.session_state.pdf_questions:
-
-        st.subheader(
-            f"📋 Added Questions "
-            f"({len(st.session_state.pdf_questions)})"
-        )
-
-
-        for idx, item in enumerate(
-            st.session_state.pdf_questions,
-            1
-        ):
-
-            c1, c2 = st.columns([5, 1])
-
-            c1.markdown(
-                f"**Q{idx}.** {item['question']} "
-                f"— `{item['marks']}`"
-            )
-
-            if c2.button(
-                "Remove",
-                key=f"remove_{idx}"
-            ):
-
-                st.session_state.pdf_questions.pop(idx - 1)
-                st.rerun()
-
-
-        c1, c2 = st.columns([2, 1])
-
-
-        generate_all = c1.button(
-            "✨ Generate Answers & Build PDF",
-            type="primary"
-        )
-
-
-        if c2.button("🗑️ Clear All"):
-
-            st.session_state.pdf_questions = []
-            st.rerun()
-
-
-        if generate_all:
-
-            sections = []
+            output = []
 
             progress = st.progress(0)
 
-            status = st.empty()
+            for i, q in enumerate(questions):
 
+                results = hybrid_retrieve(q)
 
-            for idx, item in enumerate(
-                st.session_state.pdf_questions,
-                1
-            ):
+                if results:
 
-                q = item["question"]
-                m = item["marks"]
-
-
-                status.info(
-                    f"Generating {idx}/"
-                    f"{len(st.session_state.pdf_questions)}: {q}"
-                )
-
-
-                results, score = hybrid_retrieve(
-
-                    q,
-                    model,
-                    collection,
-                    documents,
-                    metadatas,
-                    bm25
-                )
-
-
-                if not results:
-
-                    answer = (
-                        "🚫 No answer found in uploaded textbooks. "
-                        f"(Match: {score}%)"
+                    context, sources = format_context(
+                        results
                     )
 
-                else:
-
-                    context, sources = format_context(results)
-
-
-                    depth = {
-
-                        "2 Marks":
-                        "Give a concise definition and 2-3 points "
-                        "(about 60-80 words).",
-
-                        "5 Marks":
-                        "Give an introduction and 5 explained points "
-                        "(about 180-250 words).",
-
-                        "8 Marks":
-                        "Give detailed subheadings and 7-8 explained "
-                        "points (about 350-450 words).",
-
-                        "10 Marks":
-                        "Give a comprehensive answer with 8-10 points "
-                        "and conclusion (about 500-650 words)."
-
-                    }[m]
-
-
                     prompt = f"""
-Write a VTU exam answer for {m}.
+Generate a VTU exam answer for {marks} marks.
 
-{depth}
+Use textbook content only.
 
-Use the retrieved textbook context.
+Include suitable headings and explanations.
 
-Address every part of the question.
-
-Cite book and page.
-
-If the context is unrelated, say no answer was found.
-
-TEXTBOOK CONTEXT:
-
+TEXTBOOK:
 {context}
 
 QUESTION:
-
 {q}
 """
 
+                    answer = generate_answer(prompt)
 
-                    answer = generate_synthesized_answer(
-                        client,
-                        prompt,
-                        sources
+                else:
+
+                    answer = (
+                        "No relevant textbook content found."
                     )
 
-
-                sections.append(
-                    f"### Q{idx}. {q} ({m})\n{answer}"
+                output.append(
+                    f"QUESTION {i+1}\n{q}\n\n{answer}"
                 )
-
 
                 progress.progress(
-                    idx / len(st.session_state.pdf_questions)
+                    (i+1)/len(questions)
                 )
 
+            final_notes = "\n\n".join(output)
 
-            status.empty()
-
-
-            full_notes = "\n\n---\n\n".join(sections)
-
-
-            pdf = build_qa_pdf(
-                "Custom VTU Question Bank",
-                f"{len(sections)} Questions",
-                full_notes
-            )
-
-
-            st.success(
-                "✅ Your study notes are ready."
-            )
-
+            st.markdown(final_notes)
 
             st.download_button(
-
-                "⬇️ Download Complete Q&A Study Notes (PDF)",
-
-                data=pdf,
-
-                file_name="VTU_Custom_QA_Notes.pdf",
-
-                mime="application/pdf",
-
-                type="primary"
-
+                "Download Study Notes",
+                data=final_notes,
+                file_name="VTU_Study_Notes.txt",
+                mime="text/plain"
             )
-
-
-            st.markdown(full_notes)
-
-
-    else:
-
-        st.info(
-            "Add your first question above to begin."
-        )
 
 
 # ============================================================
-# FEATURE 5: TEXTBOOK MANAGEMENT
+# 17. TEXTBOOK MANAGEMENT
 # ============================================================
 
 elif page == "Textbook Management":
 
     admin_emails = [
-
         x.strip().lower()
-
         for x in os.environ.get(
             "ADMIN_EMAILS",
             ""
         ).split(",")
-
         if x.strip()
-
     ]
 
-
-    if admin_emails and user["email"].lower() not in admin_emails:
+    if (
+        admin_emails
+        and user["email"].lower() not in admin_emails
+    ):
 
         st.error(
-            "Textbook Management is restricted to administrator accounts."
-        )
-
-        st.info(
-            "Ask the project administrator to add your email "
-            "to ADMIN_EMAILS."
+            "Only authorized administrators can manage textbooks."
         )
 
         st.stop()
@@ -1815,299 +1650,200 @@ elif page == "Textbook Management":
         "📚 Textbook Management"
     )
 
-    st.caption(
-        "Upload VTU PDF textbooks into the vector database "
-        "or remove outdated textbooks."
-    )
-
-
-    all_meta_data = collection.get(
-        include=["metadatas"]
-    )
-
-    all_metas = all_meta_data.get("metadatas") or []
-
-
-    book_counts = {}
-    book_subjects = {}
-
-
-    for meta in all_metas:
-
-        meta = meta or {}
-
-        book = meta.get(
-            "book",
-            "VTU Textbook"
-        )
-
-        subject = meta.get(
-            "subject",
-            "General"
-        )
-
-        book_counts[book] = (
-            book_counts.get(book, 0) + 1
-        )
-
-        book_subjects[book] = subject
-
-
-    c1, c2 = st.columns(2)
-
-    c1.metric(
+    st.metric(
         "Total Indexed Chunks",
         collection.count()
     )
 
-    c2.metric(
-        "Indexed Textbooks / PDFs",
-        len(book_counts)
-    )
-
-
     st.markdown("---")
 
-
-    left, right = st.columns(
-        2,
-        gap="large"
+    subject = st.text_input(
+        "Subject Name / Code"
     )
 
-
-    # ADD TEXTBOOK
-
-    with left:
-
-        st.subheader(
-            "➕ Add New Textbook (PDF)"
-        )
-
-
-        subject_input = st.text_input(
-            "Subject Name / Code:",
-            placeholder="e.g., Artificial Intelligence (BCS515B)"
-        )
-
-
-        uploaded_pdf = st.file_uploader(
-            "Choose a VTU Textbook or Module PDF:",
-            type=["pdf"],
-            key="new_pdf_uploader"
-        )
-
-
-        if st.button(
-            "📥 Index Textbook into Vector DB",
-            type="primary"
-        ):
-
-            if uploaded_pdf is None:
-
-                st.warning(
-                    "Please select a PDF first."
-                )
-
-            else:
-
-                try:
-
-                    with st.spinner(
-                        f"Extracting and indexing {uploaded_pdf.name}..."
-                    ):
-
-                        pdf_doc = fitz.open(
-                            stream=uploaded_pdf.getvalue(),
-                            filetype="pdf"
-                        )
-
-
-                        book_title = uploaded_pdf.name
-
-                        subject_title = (
-                            subject_input.strip()
-                            or "VTU Subject"
-                        )
-
-
-                        texts = []
-                        metas = []
-                        ids = []
-
-
-                        chunk_size = 1000
-                        overlap = 200
-
-
-                        for page_idx, pdf_page in enumerate(pdf_doc):
-
-                            page_text = pdf_page.get_text("text")
-
-                            if not page_text.strip():
-                                continue
-
-
-                            start = 0
-
-                            while start < len(page_text):
-
-                                piece = page_text[
-                                    start:start + chunk_size
-                                ].strip()
-
-
-                                if piece:
-
-                                    cid = hashlib.sha256(
-                                        f"{book_title}_{page_idx + 1}_{piece}".encode()
-                                    ).hexdigest()
-
-
-                                    texts.append(piece)
-
-
-                                    metas.append({
-
-                                        "book": book_title,
-
-                                        "subject": subject_title,
-
-                                        "page": page_idx + 1
-
-                                    })
-
-
-                                    ids.append(cid)
-
-
-                                start += chunk_size - overlap
-
-
-                        if not texts:
-
-                            st.error(
-                                "No extractable text found. "
-                                "This may be a scanned PDF."
-                            )
-
-                        else:
-
-                            vectors = model.encode(
-                                texts,
-                                normalize_embeddings=True
-                            ).tolist()
-
-
-                            for start in range(
-                                0,
-                                len(ids),
-                                64
-                            ):
-
-                                collection.upsert(
-
-                                    ids=ids[start:start + 64],
-
-                                    documents=texts[start:start + 64],
-
-                                    embeddings=vectors[start:start + 64],
-
-                                    metadatas=metas[start:start + 64]
-
-                                )
-
-
-                            load_system.clear()
-
-
-                            st.success(
-                                f"Indexed {book_title}: "
-                                f"{len(ids)} chunks added."
-                            )
-
-
-                            time.sleep(1)
-
-                            st.rerun()
-
-
-                except Exception as exc:
-
-                    st.error(
-                        f"Failed to index PDF: {exc}"
-                    )
-
-
-    # DELETE TEXTBOOK
-
-    with right:
-
-        st.subheader(
-            "🗑️ Indexed Textbooks & Delete"
-        )
-
-
-        if not book_counts:
-
-            st.info(
-                "No textbooks found in the database."
+    uploaded_pdf = st.file_uploader(
+        "Upload VTU Textbook PDF",
+        type=["pdf"],
+        key="textbook_pdf"
+    )
+
+    if st.button(
+        "📥 Index Textbook",
+        type="primary"
+    ):
+
+        if not uploaded_pdf:
+
+            st.warning(
+                "Upload a PDF."
             )
 
         else:
 
-            for book, count in book_counts.items():
+            try:
 
-                with st.container(border=True):
+                with st.spinner(
+                    "Processing textbook..."
+                ):
 
-                    st.markdown(
-                        f"**📘 {book}**"
+                    pdf = fitz.open(
+                        stream=uploaded_pdf.getvalue(),
+                        filetype="pdf"
                     )
 
-                    st.caption(
-                        f"{book_subjects.get(book, 'General')} "
-                        f"· {count} chunks"
-                    )
+                    texts = []
+                    metadata = []
+                    ids = []
+
+                    for page_no, page in enumerate(
+                        pdf,
+                        start=1
+                    ):
+
+                        content = page.get_text(
+                            "text"
+                        )
+
+                        if not content.strip():
+                            continue
+
+                        chunk_size = 1000
+                        overlap = 200
+
+                        for start in range(
+                            0,
+                            len(content),
+                            chunk_size-overlap
+                        ):
+
+                            chunk = content[
+                                start:start+chunk_size
+                            ].strip()
+
+                            if not chunk:
+                                continue
+
+                            cid = hashlib.sha256(
+                                f"{uploaded_pdf.name}_{page_no}_{chunk}".encode()
+                            ).hexdigest()
+
+                            texts.append(chunk)
+
+                            metadata.append({
+
+                                "book": uploaded_pdf.name,
+
+                                "subject": subject or "VTU Subject",
+
+                                "page": page_no
+
+                            })
+
+                            ids.append(cid)
 
 
-            selected = st.selectbox(
-                "Select a textbook to remove:",
-                list(book_counts)
+                    if not texts:
+
+                        st.error(
+                            "No extractable text found. "
+                            "The PDF may contain scanned pages."
+                        )
+
+                    else:
+
+                        vectors = model.encode(
+                            texts,
+                            normalize_embeddings=True
+                        ).tolist()
+
+                        for start in range(
+                            0,
+                            len(ids),
+                            64
+                        ):
+
+                            collection.upsert(
+
+                                ids=ids[start:start+64],
+
+                                documents=texts[start:start+64],
+
+                                embeddings=vectors[start:start+64],
+
+                                metadatas=metadata[start:start+64]
+
+                            )
+
+
+                        load_system.clear()
+
+                        st.success(
+                            f"Successfully indexed {len(ids)} chunks."
+                        )
+
+                        st.rerun()
+
+
+            except Exception as e:
+
+                st.error(
+                    f"Textbook indexing failed: {e}"
+                )
+
+
+    st.markdown("---")
+
+    st.subheader(
+        "Indexed Textbooks"
+    )
+
+    all_data = collection.get(
+        include=["metadatas"]
+    )
+
+    books = {}
+
+    for meta in all_data["metadatas"]:
+
+        name = meta.get(
+            "book",
+            "VTU Textbook"
+        )
+
+        books[name] = books.get(name, 0) + 1
+
+
+    if books:
+
+        for name, count in books.items():
+
+            st.write(
+                f"📘 {name} — {count} chunks"
             )
 
+        selected = st.selectbox(
+            "Select textbook to delete",
+            list(books.keys())
+        )
 
-            if st.button(
-                "🗑️ Delete Selected Textbook"
-            ):
+        if st.button(
+            "Delete Selected Textbook"
+        ):
 
-                try:
+            collection.delete(
+                where={"book": selected}
+            )
 
-                    before = collection.count()
+            load_system.clear()
 
-                    collection.delete(
-                        where={"book": selected}
-                    )
+            st.success(
+                "Textbook deleted."
+            )
 
-                    deleted = (
-                        before - collection.count()
-                    )
+            st.rerun()
 
+    else:
 
-                    load_system.clear()
-
-
-                    st.success(
-                        f"Deleted {selected}: "
-                        f"{deleted} chunks."
-                    )
-
-
-                    time.sleep(1)
-
-                    st.rerun()
-
-
-                except Exception as exc:
-
-                    st.error(
-                        f"Delete failed: {exc}"
-                    )
+        st.info(
+            "No textbooks indexed yet."
+        )
