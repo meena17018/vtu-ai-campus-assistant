@@ -1741,166 +1741,165 @@ elif page == "Answer Paper Evaluation":
                         # -----------------------------------------
                         # EVALUATION PROMPT
                         # -----------------------------------------
-                    grading_prompt = f"""
-            You are a strict but fair VTU university examination evaluator.
-            
-            Your task is to evaluate the student's COMPLETE handwritten answer
-            sheet against the uploaded question paper.
-            
-            QUESTION PAPER:
-            {extracted_questions}
-            
-            DEFAULT MARKS PER QUESTION:
-            {max_marks}
-            
-            ADDITIONAL INSTRUCTIONS:
-            {extra_instructions.strip() or "None"}
-            
-            VTU TEXTBOOK REFERENCE:
-            {context if context else "No relevant textbook passages were retrieved."}
-            
-            The other uploaded file is the student's handwritten answer sheet.
-            Carefully inspect EVERY page.
-            
-            IMPORTANT EVALUATION RULES:
-            
-            1. QUESTION IDENTIFICATION
-            - Identify every question and sub-question in the question paper.
-            - Preserve the original question numbering.
-            - Identify the maximum marks for every question.
-            - Use printed marks wherever available.
-            - If marks are not printed, use the default marks specified above.
-            - Identify compulsory questions and optional OR questions.
-            - Do not count both alternatives in an OR choice as compulsory questions.
-            
-            2. INDIVIDUAL ANSWER EVALUATION
-            Evaluate every answer separately.
-            
-            For each question provide:
-            
-            - Question number.
-            - Question text.
-            - Maximum marks.
-            - Marks obtained.
-            - Grade for that answer.
-            - Transcription of the student's handwritten answer.
-            - Correct points present.
-            - Incorrect points.
-            - Missing important points.
-            - Explanation for marks deducted.
-            - Suggestions to improve the answer.
-            
-            3. MARKING SYSTEM
-            
-            Award marks based on:
-            - Conceptual correctness.
-            - Completeness of the answer.
-            - Relevant technical terminology.
-            - Important points and keywords.
-            - Explanation and clarity.
-            - Diagrams, examples and steps wherever required.
-            
-            Do not award full marks merely because the answer is lengthy.
-            
-            Do not deduct marks unnecessarily for minor language or spelling mistakes
-            when the technical concept is correct.
-            
-            Use this grade scale for each answer:
-            
-            A+ : 90% to 100%
-            A  : 80% to below 90%
-            B+ : 70% to below 80%
-            B  : 60% to below 70%
-            C  : 50% to below 60%
-            D  : 40% to below 50%
-            F  : Below 40%
-            
-            4. MISSING ANSWERS
-            
-            After evaluating all attempted answers:
-            
-            - Compare the question paper with the answer sheet.
-            - Identify every question that has not been attempted.
-            - List all unanswered questions in a separate section titled
-              "Missing / Unattempted Questions".
-            - Award ZERO marks for every unanswered question.
-            - Include the maximum marks of each missing question.
-            - Do not ignore unanswered questions while calculating the final total.
-            
-            5. FINAL MARKS CALCULATION
-            
-            Calculate the marks for ALL compulsory questions.
-            
-            Total Maximum Marks =
-            Sum of the maximum marks of all compulsory questions.
-            
-            Total Marks Obtained =
-            Sum of the marks awarded for attempted questions
-            plus ZERO for unanswered questions.
-            
-            Calculate:
-            
-            - Total Marks Obtained.
-            - Total Maximum Marks.
-            - Overall Percentage.
-            - Overall Grade.
-            
-            Check the arithmetic carefully.
-            Do not calculate the total using attempted questions alone.
-            Do not include both alternatives of an OR question in the maximum total.
-            
-            6. FINAL REPORT FORMAT
-            
-            Present the report in this exact order:
-            
-            SECTION 1: QUESTION-WISE EVALUATION
-            
-            Evaluate every question separately with marks, grade,
-            correct points, missing points and explanation.
-            
-            SECTION 2: MISSING / UNATTEMPTED QUESTIONS
-            
-            List every unanswered question with its question number,
-            maximum marks and zero marks awarded.
-            
-            If no questions are missing, clearly mention:
-            "All compulsory questions have been attempted."
-            
-            SECTION 3: FINAL MARKS SUMMARY
-            
-            Display:
-            
-            - Total questions evaluated.
-            - Total questions attempted.
-            - Total questions unanswered.
-            - Total maximum marks.
-            - Total marks obtained.
-            - Overall percentage.
-            - Overall grade.
-            
-            SECTION 4: OVERALL PERFORMANCE
-            
-            Explain the student's overall performance.
-            
-            SECTION 5: IMPROVEMENT SUGGESTIONS
-            
-            Give question-specific suggestions to improve marks.
-            
-            SECTION 6: VTU EXAMINATION TIPS
-            
-            Provide practical suggestions for writing better VTU answers.
-            
-            Be objective, consistent and transparent.
-            Never invent answers, marks or question numbers.
-            If handwriting is unreadable, clearly mention it.
-            
-            This is an AI-generated practice evaluation and not an official VTU result.
-            """
-                                   
+                  grading_prompt = f"""
+You are a strict but fair VTU university examination evaluator.
+
+Your task is to evaluate the student's COMPLETE handwritten answer
+sheet against the uploaded question paper.
+
+QUESTION PAPER:
+{extracted_questions}
+
+DEFAULT MARKS PER QUESTION:
+{max_marks}
+
+ADDITIONAL INSTRUCTIONS:
+{extra_instructions.strip() or "None"}
+
+VTU TEXTBOOK REFERENCE:
+{context if context else "No relevant textbook passages were retrieved."}
+
+The other uploaded file is the student's handwritten answer sheet.
+Carefully inspect EVERY page.
+
+IMPORTANT EVALUATION RULES:
+
+1. QUESTION IDENTIFICATION
+- Identify every question and sub-question in the question paper.
+- Preserve the original question numbering.
+- Identify the maximum marks for every question.
+- Use printed marks wherever available.
+- If marks are not printed, use the default marks specified above.
+- Identify compulsory questions and optional OR questions.
+- Do not count both alternatives in an OR choice as compulsory questions.
+
+2. INDIVIDUAL ANSWER EVALUATION
+Evaluate every answer separately.
+
+For each question provide:
+
+- Question number.
+- Question text.
+- Maximum marks.
+- Marks obtained.
+- Grade for that answer.
+- Transcription of the student's handwritten answer.
+- Correct points present.
+- Incorrect points.
+- Missing important points.
+- Explanation for marks deducted.
+- Suggestions to improve the answer.
+
+3. MARKING SYSTEM
+
+Award marks based on:
+- Conceptual correctness.
+- Completeness of the answer.
+- Relevant technical terminology.
+- Important points and keywords.
+- Explanation and clarity.
+- Diagrams, examples and steps wherever required.
+
+Do not award full marks merely because the answer is lengthy.
+
+Do not deduct marks unnecessarily for minor language or spelling mistakes
+when the technical concept is correct.
+
+Use this grade scale for each answer:
+
+A+ : 90% to 100%
+A  : 80% to below 90%
+B+ : 70% to below 80%
+B  : 60% to below 70%
+C  : 50% to below 60%
+D  : 40% to below 50%
+F  : Below 40%
+
+4. MISSING ANSWERS
+
+After evaluating all attempted answers:
+
+- Compare the question paper with the answer sheet.
+- Identify every question that has not been attempted.
+- List all unanswered questions in a separate section titled
+  "Missing / Unattempted Questions".
+- Award ZERO marks for every unanswered question.
+- Include the maximum marks of each missing question.
+- Do not ignore unanswered questions while calculating the final total.
+
+5. FINAL MARKS CALCULATION
+
+Calculate the marks for ALL compulsory questions.
+
+Total Maximum Marks =
+Sum of the maximum marks of all compulsory questions.
+
+Total Marks Obtained =
+Sum of the marks awarded for attempted questions
+plus ZERO for unanswered questions.
+
+Calculate:
+
+- Total Marks Obtained.
+- Total Maximum Marks.
+- Overall Percentage.
+- Overall Grade.
+
+Check the arithmetic carefully.
+Do not calculate the total using attempted questions alone.
+Do not include both alternatives of an OR question in the maximum total.
+
+6. FINAL REPORT FORMAT
+
+Present the report in this exact order:
+
+SECTION 1: QUESTION-WISE EVALUATION
+
+Evaluate every question separately with marks, grade,
+correct points, missing points and explanation.
+
+SECTION 2: MISSING / UNATTEMPTED QUESTIONS
+
+List every unanswered question with its question number,
+maximum marks and zero marks awarded.
+
+If no questions are missing, clearly mention:
+"All compulsory questions have been attempted."
+
+SECTION 3: FINAL MARKS SUMMARY
+
+Display:
+
+- Total questions evaluated.
+- Total questions attempted.
+- Total questions unanswered.
+- Total maximum marks.
+- Total marks obtained.
+- Overall percentage.
+- Overall grade.
+
+SECTION 4: OVERALL PERFORMANCE
+
+Explain the student's overall performance.
+
+SECTION 5: IMPROVEMENT SUGGESTIONS
+
+Give question-specific suggestions to improve marks.
+
+SECTION 6: VTU EXAMINATION TIPS
+
+Provide practical suggestions for writing better VTU answers.
+
+Be objective, consistent and transparent.
+Never invent answers, marks or question numbers.
+If handwriting is unreadable, clearly mention it.
+
+This is an AI-generated practice evaluation and not an official VTU result.
+"""
                         # -----------------------------------------
                         # SEND BOTH DOCUMENTS TO GEMINI
                         # -----------------------------------------
- contents = [
+                         contents = [
                             types.Part.from_bytes(
                                 data=question_bytes,
                                 mime_type=question_mime
