@@ -9,6 +9,7 @@ import fitz
 import streamlit as st
 import chromadb
 import json
+import shutil
 from sentence_transformers import SentenceTransformer
 from rank_bm25 import BM25Okapi
 from google import genai
@@ -466,23 +467,81 @@ if not API_KEY:
 # =========================================================
 # 6. LOAD RAG SYSTEM
 # =========================================================
+# =========================================================
+# 6. LOAD RAG SYSTEM - WRITABLE CHROMADB
+# =========================================================
+
+VECTOR_DB_DIR = "/tmp/vtu_campus_vector_db"
+
+
+def prepare_vector_database():
+
+    os.makedirs(VECTOR_DB_DIR, exist_ok=True)
+
+    database_file = os.path.join(
+        VECTOR_DB_DIR,
+        "chroma.sqlite3"
+    )
+
+    # Database already exists in writable storage
+    if os.path.exists(database_file):
+        return VECTOR_DB_DIR
+
+    # Option 1: Restore database from ZIP
+    if os.path.exists("vector_db.zip"):
+
+        extract_dir = "/tmp/vtu_vector_db_extract"
+
+        os.makedirs(extract_dir, exist_ok=True)
+
+        with zipfile.ZipFile("vector_db.zip", "r") as zf:
+            zf.extractall(extract_dir)
+
+        source_dir = None
+
+        for root, dirs, files in os.walk(extract_dir):
+
+            if "chroma.sqlite3" in files:
+                source_dir = root
+                break
+
+        if source_dir:
+
+            shutil.copytree(
+                source_dir,
+                VECTOR_DB_DIR,
+                dirs_exist_ok=True
+            )
+
+            return VECTOR_DB_DIR
+
+    # Option 2: Copy existing repository database
+    source_dir = "./vector_db"
+
+    if os.path.exists(
+        os.path.join(source_dir, "chroma.sqlite3")
+    ):
+
+        shutil.copytree(
+            source_dir,
+            VECTOR_DB_DIR,
+            dirs_exist_ok=True
+        )
+
+    return VECTOR_DB_DIR
+
 
 @st.cache_resource
 def load_system(api_key):
 
-    if (
-        os.path.exists("vector_db.zip")
-        and not os.path.exists("./vector_db/chroma.sqlite3")
-    ):
-        with zipfile.ZipFile("vector_db.zip", "r") as zf:
-            zf.extractall("./vector_db")
+    db_path = prepare_vector_database()
 
     model = SentenceTransformer(
         "sentence-transformers/all-MiniLM-L6-v2"
     )
 
     db = chromadb.PersistentClient(
-        path=os.environ.get("VECTOR_DB_DIR", "./vector_db")
+        path=db_path
     )
 
     collection = db.get_or_create_collection(
@@ -506,18 +565,27 @@ def load_system(api_key):
 
     client = genai.Client(api_key=api_key)
 
-    return model, collection, documents, metadatas, bm25, client
+    return (
+        model,
+        collection,
+        documents,
+        metadatas,
+        bm25,
+        client
+    )
 
 
 with st.spinner("Loading your VTU Knowledge Assistant..."):
 
     try:
+
         model, collection, documents, metadatas, bm25, client = load_system(
             API_KEY
         )
 
     except Exception as e:
-        st.error(f"Unable to load the RAG system: {e}")
+
+        st.error(f"Unable to load RAG system: {e}")
         st.stop()
 
 
