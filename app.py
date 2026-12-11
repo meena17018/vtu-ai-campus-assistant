@@ -673,65 +673,48 @@ Content: {doc}
 # =========================================================
 # GEMINI AI WITH AUTOMATIC RETRIES
 # =========================================================
+# =========================================================
+# FAST GEMINI AI ANSWER GENERATION
+# =========================================================
 
 def generate_synthesized_answer(client, prompt, retrieved_sources):
 
-    import random
+    try:
 
-    model_name = GEMINI_MODEL
+        response = client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                temperature=0.3,
+                max_output_tokens=1200
+            )
+        )
 
-    max_attempts = 4
+        if response and response.text:
+            return response.text
 
-    for attempt in range(max_attempts):
+        return "Unable to generate an answer. Please try again."
 
-        try:
+    except Exception as e:
 
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    temperature=0.35,
-                    max_output_tokens=2048
-                )
+        error = str(e)
+
+        if "503" in error or "UNAVAILABLE" in error:
+            return (
+                "The AI service is temporarily unavailable. "
+                "Your textbook passages were retrieved successfully. "
+                "Please try again shortly."
             )
 
-            if response and response.text:
-                return response.text
+        elif "429" in error:
+            return (
+                "The AI request limit has been reached. "
+                "Please try again later."
+            )
 
-        except Exception as e:
-
-            error_message = str(e)
-
-            # Retry temporary server errors.
-            if any(code in error_message for code in [
-                "503", "UNAVAILABLE",
-                "429", "500", "502", "504"
-            ]):
-
-                if attempt < max_attempts - 1:
-
-                    wait_time = (2 ** attempt) + random.uniform(0, 1)
-
-                    st.warning(
-                        f"Gemini is temporarily busy. "
-                        f"Retrying in {wait_time:.1f} seconds..."
-                    )
-
-                    time.sleep(wait_time)
-
-                    continue
-
-            st.error(f"Gemini API Error: {error_message}")
-            break
-
-    return (
-        "Gemini is temporarily unavailable. "
-        "Your textbook passages were retrieved successfully, "
-        "but AI answer generation could not be completed. "
-        "Please try again shortly."
-    )
-
-# =========================================================
+        else:
+            return f"AI generation failed: {error}"
+===============
 # 9. PDF GENERATOR
 # =========================================================
 
