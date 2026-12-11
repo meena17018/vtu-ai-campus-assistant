@@ -714,7 +714,8 @@ def generate_synthesized_answer(client, prompt, retrieved_sources):
 
         else:
             return f"AI generation failed: {error}"
-===============
+            
+#===============
 # 9. PDF GENERATOR
 # =========================================================
 
