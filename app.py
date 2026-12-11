@@ -216,28 +216,37 @@ def log_activity(activity_type, details="", page=""):
         conn.close()
 
 
-def get_activity_history(email, limit=500):
+    def get_activity_history(username=None):
+
+    if username is None:
+        username = st.session_state.get("username")
+
+    if not username:
+        return []
 
     conn = sqlite3.connect(AUTH_DB)
+    conn.row_factory = sqlite3.Row
 
     try:
-        return conn.execute(
+        cursor = conn.cursor()
+
+        cursor.execute(
             """
-            SELECT
-                activity_type,
-                page,
-                details,
-                created_at
+            SELECT id, activity, details, page, timestamp
             FROM activity_history
-            WHERE LOWER(email) = LOWER(?)
+            WHERE username = ?
             ORDER BY id DESC
-            LIMIT ?
             """,
-            (email, limit)
-        ).fetchall()
+            (username,)
+        )
+
+        rows = cursor.fetchall()
+
+        return [dict(row) for row in rows]
 
     finally:
         conn.close()
+        
 
     def get_activity_by_id(activity_id):
             conn = sqlite3.connect(AUTH_DB)
