@@ -1901,7 +1901,30 @@ If handwriting is unreadable, clearly mention it.
 
 This is an AI-generated practice evaluation and not an official VTU result.
 """
+TOTAL MARKS CALCULATION:
 
+1. Evaluate every question and sub-question separately.
+2. Award marks based on the correctness and completeness of the student's answer.
+3. Display the marks obtained and maximum marks for each question.
+4. Add the marks obtained for all questions and sub-questions.
+5. Calculate the total maximum marks.
+6. Display the final result in this format:
+
+QUESTION-WISE MARKS:
+Q1:  __ / __
+Q2:  __ / __
+Q3:  __ / __
+Q4:  __ / __
+
+TOTAL MARKS OBTAINED: __
+TOTAL MAXIMUM MARKS: __
+
+FINAL SCORE: __ / __
+
+PERCENTAGE: __ %
+
+Ensure that the total marks are calculated by adding the individual marks awarded.
+Do not estimate or invent marks.
                         # -----------------------------------------
                         # SEND BOTH DOCUMENTS TO GEMINI
                         # -----------------------------------------
