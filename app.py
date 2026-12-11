@@ -1611,6 +1611,9 @@ st.sidebar.caption(
 # =========================================================
 # 19. ASK YOUR DOUBT
 # =========================================================
+# =========================================================
+# ASK YOUR DOUBT
+# =========================================================
 
 if page == "Ask Your Doubt":
 
@@ -1623,7 +1626,8 @@ if page == "Ask Your Doubt":
         placeholder=(
             "e.g., Define Artificial Intelligence or "
             "Explain Software Project Management."
-        )
+        ),
+        key="academic_question"
     )
 
     if st.button(
@@ -1638,26 +1642,14 @@ if page == "Ask Your Doubt":
             )
 
         else:
-            answer=response.text
-            log_activity(
-                "Question Asked",
-                f"""
-            QUESTION:
-            {question}
-            
-            AI GENERATED ANSWER:
-            {synth_answer}
-            
-            MATCH SCORE:
-            {match_score}%
-            """,
-                "Ask Your Doubt"
-            )
-            
 
             with st.spinner(
                 "Retrieving textbook passages and generating explanation..."
             ):
+
+                # -----------------------------------------
+                # STEP 1: RETRIEVE TEXTBOOK PASSAGES
+                # -----------------------------------------
 
                 results, match_score = hybrid_retrieve(
                     question,
@@ -1682,7 +1674,15 @@ if page == "Ask Your Doubt":
 
                 else:
 
+                    # -----------------------------------------
+                    # STEP 2: FORMAT TEXTBOOK CONTEXT
+                    # -----------------------------------------
+
                     context, sources = format_context(results)
+
+                    # -----------------------------------------
+                    # STEP 3: PREPARE GEMINI PROMPT
+                    # -----------------------------------------
 
                     prompt = f"""
 You are an intelligent AI academic tutor helping VTU engineering students
@@ -1760,85 +1760,136 @@ Now carefully understand the textbook material and generate
 a complete, accurate and student-friendly explanation.
 """
 
+                    # -----------------------------------------
+                    # STEP 4: GENERATE AI ANSWER
+                    # -----------------------------------------
+
                     synth_answer = generate_synthesized_answer(
                         client,
                         prompt,
                         sources
                     )
-                    log_activity(
-                        "Question Answered",
-                        f"""
-                    QUESTION:
-                    {question}
 
-                    GENERATED AI ANSWER:
-                    {synth_answer}
+                    # -----------------------------------------
+                    # STEP 5: VALIDATE GENERATED ANSWER
+                    # -----------------------------------------
 
-                    TEXTBOOK MATCH SCORE:
-                    {match_score}%
-                    """,
-                        "Ask Your Doubt"
-                    )
+                    if not synth_answer or not str(synth_answer).strip():
 
-                    st.success(
-                        f"📚 Textbook retrieval completed. "
-                        f"Match Score: {match_score}%"
-                    )
-
-                    left_col, right_col = st.columns(
-                        2,
-                        gap="large"
-                    )
-
-                    with left_col:
-
-                        st.subheader(
-                            "📚 Exact Textbook Answer"
+                        st.error(
+                            "The AI could not generate an answer. "
+                            "Please try again."
                         )
 
-                        st.caption(
-                            "Retrieved passages from uploaded VTU textbooks."
+                    else:
+
+                        synth_answer = str(synth_answer)
+
+                        # -----------------------------------------
+                        # STEP 6: SAVE COMPLETE HISTORY
+                        # -----------------------------------------
+
+                        log_activity(
+                            "Question Answered",
+                            f"""
+QUESTION:
+{question}
+
+GENERATED AI ANSWER:
+{synth_answer}
+
+TEXTBOOK MATCH SCORE:
+{match_score}%
+
+TEXTBOOK SOURCES:
+{chr(10).join(
+    [
+        f"{book} | {subj} | Page {pg}"
+        for book, subj, pg, doc in sources
+    ]
+)}
+""",
+                            "Ask Your Doubt"
                         )
 
-                        for idx, (
-                            book,
-                            subj,
-                            pg,
-                            doc
-                        ) in enumerate(
-                            sources,
-                            1
-                        ):
+                        # -----------------------------------------
+                        # STEP 7: DISPLAY SUCCESS MESSAGE
+                        # -----------------------------------------
+
+                        st.success(
+                            f"📚 Textbook retrieval completed. "
+                            f"Match Score: {match_score}%"
+                        )
+
+                        # -----------------------------------------
+                        # STEP 8: DISPLAY DUAL ANSWERS
+                        # -----------------------------------------
+
+                        left_col, right_col = st.columns(
+                            2,
+                            gap="large"
+                        )
+
+                        with left_col:
+
+                            st.subheader(
+                                "📚 Exact Textbook Answer"
+                            )
+
+                            st.caption(
+                                "Retrieved passages from uploaded VTU textbooks."
+                            )
+
+                            for idx, (
+                                book,
+                                subj,
+                                pg,
+                                doc
+                            ) in enumerate(
+                                sources,
+                                1
+                            ):
+
+                                with st.container(border=True):
+
+                                    st.markdown(
+                                        f"**Source {idx} — {book}**"
+                                    )
+
+                                    st.caption(
+                                        f"{subj} | Page {pg}"
+                                    )
+
+                                    st.write(
+                                        doc.strip()
+                                    )
+
+                        with right_col:
+
+                            st.subheader(
+                                "🤖 AI-Synthesized Answer"
+                            )
+
+                            st.caption(
+                                "Structured explanation based on retrieved material."
+                            )
 
                             with st.container(border=True):
 
                                 st.markdown(
-                                    f"**Source {idx} — {book}**"
+                                    synth_answer
                                 )
 
-                                st.caption(
-                                    f"{subj} | Page {pg}"
-                                )
+                        # -----------------------------------------
+                        # STEP 9: DISPLAY MATCH SCORE
+                        # -----------------------------------------
 
-                                st.write(
-                                    doc.strip()
-                                )
+                        st.divider()
 
-                    with right_col:
-
-                        st.subheader(
-                            "🤖 AI-Synthesized Answer"
+                        st.metric(
+                            "📊 Textbook Match Score",
+                            f"{match_score}%"
                         )
-
-                        st.caption(
-                            "Structured explanation based on retrieved material."
-                        )
-
-                        with st.container(border=True):
-
-                            st.markdown(
-                                synth_answer
-                            )
 
 
 # =========================================================
