@@ -688,36 +688,36 @@ Content: {doc}
 # =========================================================
 # FAST GEMINI 3.5 FLASH-LITE ANSWER GENERATION
 # =========================================================
+# =========================================================
+# GEMINI AI ANSWER GENERATION - DEBUG VERSION
+# =========================================================
 
 def generate_synthesized_answer(client, prompt, retrieved_sources):
 
     try:
+
         response = client.models.generate_content(
-            model=GEMINI_MODEL,
+            model="gemini-3.5-flash-lite",
             contents=prompt,
             config=types.GenerateContentConfig(
-                max_output_tokens=3000,
-                thinking_config=types.ThinkingConfig(
-                    thinking_level=types.ThinkingLevel.MINIMAL
-                )
+                max_output_tokens=3000
             )
         )
 
         if response and response.text:
             return response.text
 
-        return "Unable to generate an answer. Please try again."
+        st.error("Gemini returned an empty response.")
+        return "No AI answer was generated."
 
     except Exception as e:
 
-        error_message = str(e)
+        st.error("GEMINI API ERROR")
 
-        print("Gemini API Error:", error_message)
+        st.exception(e)
 
-        return (
-            "AI answer generation is temporarily unavailable. "
-            "Please try again."
-        )
+        return "AI generation failed. Check the error displayed above."
+
 #===============
 # 9. PDF GENERATOR
 # =========================================================
