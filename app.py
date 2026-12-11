@@ -218,35 +218,35 @@ def log_activity(activity_type, details="", page=""):
 
     def get_activity_history(username=None):
 
-    if username is None:
-        username = st.session_state.get("username")
-
-    if not username:
-        return []
-
-    conn = sqlite3.connect(AUTH_DB)
-    conn.row_factory = sqlite3.Row
-
-    try:
-        cursor = conn.cursor()
-
-        cursor.execute(
-            """
-            SELECT id, activity, details, page, timestamp
-            FROM activity_history
-            WHERE username = ?
-            ORDER BY id DESC
-            """,
-            (username,)
-        )
-
-        rows = cursor.fetchall()
-
-        return [dict(row) for row in rows]
-
-    finally:
-        conn.close()
+            if username is None:
+                username = st.session_state.get("username")
         
+            if not username:
+                return []
+        
+            conn = sqlite3.connect(AUTH_DB)
+            conn.row_factory = sqlite3.Row
+        
+            try:
+                cursor = conn.cursor()
+        
+                cursor.execute(
+                    """
+                    SELECT id, activity, details, page, timestamp
+                    FROM activity_history
+                    WHERE username = ?
+                    ORDER BY id DESC
+                    """,
+                    (username,)
+                )
+        
+                rows = cursor.fetchall()
+        
+                return [dict(row) for row in rows]
+        
+            finally:
+                conn.close()
+                
 
     def get_activity_by_id(activity_id):
             conn = sqlite3.connect(AUTH_DB)
