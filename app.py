@@ -233,23 +233,100 @@ def get_activity_history(username=None):
     try:
         cursor = conn.cursor()
 
-        cursor.execute(
-            """
-            SELECT id, activity, details, page, timestamp
-            FROM activity_history
-            WHERE username = ?
-            ORDER BY id DESC
-            """,
-            (username,)
+        # Check actual database columns
+        cursor.execute("PRAGMA table_info(activity_history)")
+        columns = [row["name"] for row in cursor.fetchall()]
+
+        if not columns:
+            st.error("The activity_history table does not exist.")
+            return []
+
+        # Identify the account column
+        user_column = next(
+            (
+                col for col in ["username", "user_email", "email"]
+                if col in columns
+            ),
+            None
         )
 
+        if user_column is None:
+            st.error(
+                f"No account column found in activity_history. "
+                f"Available columns: {columns}"
+            )
+            return []
+
+        # Identify available history columns
+        id_column = next(
+            (col for col in ["id", "activity_id"] if col in columns),
+            None
+        )
+
+        activity_column = next(
+            (col for col in ["activity", "action", "activity_type"] if col in columns),
+            None
+        )
+
+        details_column = next(
+            (col for col in ["details", "description", "content"] if col in columns),
+            None
+        )
+
+        page_column = next(
+            (col for col in ["page", "page_name"] if col in columns),
+            None
+        )
+
+        timestamp_column = next(
+            (col for col in ["timestamp", "created_at", "date"] if col in columns),
+            None
+        )
+
+        if not id_column or not activity_column:
+            st.error(
+                f"Required history columns were not found. "
+                f"Actual columns: {columns}"
+            )
+            return []
+
+        # Build query using only existing columns
+        selected_columns = [
+            id_column,
+            activity_column,
+            details_column,
+            page_column,
+            timestamp_column
+        ]
+
+        query_columns = []
+
+        for index, column in enumerate(selected_columns):
+            if column:
+                query_columns.append(f'"{column}" AS "{["id", "activity", "details", "page", "timestamp"][index]}"')
+            else:
+                query_columns.append(
+                    f'NULL AS "{["id", "activity", "details", "page", "timestamp"][index]}"'
+                )
+
+        query = f"""
+            SELECT {", ".join(query_columns)}
+            FROM activity_history
+            WHERE LOWER("{user_column}") = LOWER(?)
+            ORDER BY "{id_column}" DESC
+        """
+
+        cursor.execute(query, (username,))
         rows = cursor.fetchall()
 
         return [dict(row) for row in rows]
 
+    except sqlite3.Error as e:
+        st.error(f"History database error: {e}")
+        return []
+
     finally:
         conn.close()
-
 
 def get_activity_by_id(activity_id):
 
