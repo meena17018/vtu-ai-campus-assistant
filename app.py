@@ -125,8 +125,181 @@ def authenticate_user(username, password):
 # =========================================================
 # 3. LOGIN PAGE DESIGN
 # =========================================================
+def login_page():
 
-    # Login and signup forms should appear separately below.
+    # ---------- PAGE STYLING ----------
+    st.markdown("""
+    <style>
+
+    .stApp {
+        background: linear-gradient(135deg, #080d20, #111a38, #241443);
+    }
+
+    .login-heading {
+        font-size: 42px;
+        font-weight: 800;
+        color: white;
+        text-align: center;
+        margin-top: 35px;
+    }
+
+    .login-heading span {
+        background: linear-gradient(90deg, #a78bfa, #38bdf8);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    .login-subtitle {
+        text-align: center;
+        color: #cbd5e1;
+        font-size: 16px;
+        margin-bottom: 25px;
+    }
+
+    .feature-box {
+        background: rgba(255,255,255,0.07);
+        border: 1px solid rgba(255,255,255,0.12);
+        padding: 15px;
+        border-radius: 12px;
+        margin: 10px 0;
+        color: white;
+        font-size: 15px;
+    }
+
+    .login-footer {
+        text-align: center;
+        color: #94a3b8;
+        font-size: 11px;
+        margin-top: 35px;
+        letter-spacing: 2px;
+    }
+
+    </style>
+    """, unsafe_allow_html=True)
+
+    # ---------- TWO COLUMN LAYOUT ----------
+    left, right = st.columns([1.2, 1], gap="large")
+
+    with left:
+
+        st.markdown("""
+        <div class="login-heading">
+            🎓 VTU Campus<br>
+            <span>Knowledge Assistant</span>
+        </div>
+
+        <div class="login-subtitle">
+            Your intelligent academic companion.
+            <br><br>
+            Learn smarter, prepare better and excel
+            in your VTU examinations with
+            textbook-grounded AI assistance.
+        </div>
+
+        <div class="feature-box">
+            📚 &nbsp; Ask doubts using VTU textbooks
+        </div>
+
+        <div class="feature-box">
+            ✨ &nbsp; Generate exam-ready answers
+        </div>
+
+        <div class="feature-box">
+            📝 &nbsp; Evaluate handwritten answer papers
+        </div>
+
+        <div class="feature-box">
+            📄 &nbsp; Generate personalized PDF notes
+        </div>
+
+        <div class="login-footer">
+            YOUR ACCOUNT · YOUR LEARNING · YOUR PROGRESS
+        </div>
+        """, unsafe_allow_html=True)
+
+    with right:
+
+        st.markdown("<br><br>", unsafe_allow_html=True)
+
+        st.markdown("## 🔐 Welcome Back")
+        st.caption("Sign in to continue your learning journey.")
+
+        login_tab, signup_tab = st.tabs(["Login", "Create Account"])
+
+        # ---------- LOGIN ----------
+        with login_tab:
+
+            username = st.text_input(
+                "Username",
+                key="login_username"
+            )
+
+            password = st.text_input(
+                "Password",
+                type="password",
+                key="login_password"
+            )
+
+            if st.button("Login", use_container_width=True):
+
+                if username.strip() == "" or password == "":
+                    st.warning("Please enter both username and password.")
+
+                else:
+                    user = authenticate_user(username, password)
+
+                    if user:
+                        st.session_state["logged_in"] = True
+                        st.session_state["username"] = username
+                        st.success("Login successful!")
+                        st.rerun()
+
+                    else:
+                        st.error("Invalid username or password.")
+
+        # ---------- SIGNUP ----------
+        with signup_tab:
+
+            new_username = st.text_input(
+                "Choose Username",
+                key="signup_username"
+            )
+
+            new_password = st.text_input(
+                "Create Password",
+                type="password",
+                key="signup_password"
+            )
+
+            confirm_password = st.text_input(
+                "Confirm Password",
+                type="password",
+                key="confirm_password"
+            )
+
+            if st.button("Create Account", use_container_width=True):
+
+                if not new_username.strip() or not new_password:
+                    st.warning("Please fill in all fields.")
+
+                elif new_password != confirm_password:
+                    st.error("Passwords do not match.")
+
+                elif len(new_password) < 6:
+                    st.warning("Password must contain at least 6 characters.")
+
+                else:
+                    success = register_user(
+                        new_username.strip(),
+                        new_password
+                    )
+
+                    if success:
+                        st.success("Account created successfully! Please login.")
+
+                    else:
+                        st.error("Username already exists.")
+
                    
 
     left_col, right_col = st.columns([1.15, 0.85], gap="large")
