@@ -222,7 +222,6 @@ def login_page():
         <div class="login-subtitle">
             Your intelligent academic companion.
             <br><br>
-
             Learn smarter, prepare better and excel
             in your VTU examinations with
             textbook-grounded AI assistance.
