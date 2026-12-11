@@ -691,18 +691,70 @@ Content: {doc}
 # =========================================================
 # GEMINI AI ANSWER GENERATION - DEBUG VERSION
 # =========================================================
+# =========================================================
+# GEMINI GENERATION WITH AUTOMATIC RETRIES
+# =========================================================
+
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+
+
+def generate_gemini_with_retry(client, contents, max_output_tokens=3000):
+
+    import random
+
+    last_error = None
+
+    for attempt in range(3):
+
+        try:
+
+            response = client.models.generate_content(
+                model=GEMINI_MODEL,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    temperature=0.3,
+                    max_output_tokens=max_output_tokens
+                )
+            )
+
+            if response and response.text:
+                return response
+
+            raise Exception("Gemini returned an empty response.")
+
+        except Exception as e:
+
+            last_error = e
+
+            error_text = str(e)
+
+            retryable = any(
+                code in error_text
+                for code in ["503", "429", "500", "502", "504", "408"]
+            )
+
+            if not retryable:
+                raise
+
+            if attempt < 2:
+                time.sleep((2 ** attempt) + random.uniform(0, 0.5))
+
+    raise Exception(
+        f"Gemini remained unavailable after 3 attempts: {last_error}"
+    )
+
 
 def generate_synthesized_answer(client, prompt, retrieved_sources):
 
     try:
+        response = generate_gemini_with_retry(
+    client,
+    prompt,
+    max_output_tokens=2500
+)
 
-        response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                max_output_tokens=3000
-            )
-        )
+return response.text
+       
 
         if response and response.text:
             return response.text
@@ -1491,13 +1543,10 @@ Do not claim that this is an official VTU university evaluation.
                             grading_prompt
                         ]
 
-                        response = client.models.generate_content(
-                            model=GEMINI_MODEL,
+                        response = generate_gemini_with_retry(
+                            client=client,
                             contents=contents,
-                            config=types.GenerateContentConfig(
-                                temperature=0.2,
-                                max_output_tokens=5000
-                            )
+                            max_output_tokens=3500
                         )
 
                         if response and response.text:
