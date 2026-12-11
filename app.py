@@ -3088,15 +3088,18 @@ elif page == "Textbook Management":
 elif page == "History":
 
     st.title("📚 Your Complete History")
-    st.write("Revisit your previous questions, AI answers and activities.")
+    st.write(
+        "Revisit your previous questions, AI-generated answers, "
+        "exam answers and other activities."
+    )
 
     # Initialize selected history
     if "selected_history_id" not in st.session_state:
         st.session_state.selected_history_id = None
 
-    # -----------------------------------------
-    # SHOW SELECTED HISTORY DETAIL
-    # -----------------------------------------
+    # =====================================================
+    # 1. DISPLAY SELECTED HISTORY
+    # =====================================================
 
     if st.session_state.selected_history_id is not None:
 
@@ -3104,7 +3107,7 @@ elif page == "History":
             st.session_state.selected_history_id
         )
 
-        if record:
+        if record is not None:
 
             if st.button("← Back to History"):
                 st.session_state.selected_history_id = None
@@ -3112,36 +3115,48 @@ elif page == "History":
 
             st.divider()
 
-            st.subheader(record["activity"])
+            st.subheader(
+                f"📌 {record.get('activity', 'Activity')}"
+            )
 
             st.caption(
-                f"📅 {record['timestamp']} | "
-                f"📍 {record['page']}"
+                f"📅 {record.get('timestamp', 'Unknown date')} "
+                f"| 📍 {record.get('page', 'Unknown page')}"
             )
 
             st.divider()
 
-            st.markdown("### 📝 Complete Question and Answer")
+            st.markdown("### 📝 Complete Activity Details")
 
-            st.text_area(
-                "Original History Details",
-                value=record["details"] or "",
-                height=450,
-                disabled=True,
-                key=f"history_details_{record['id']}"
-            )
+            details = record.get("details") or ""
+
+            if details.strip():
+
+                st.text_area(
+                    "Original Question and AI Answer",
+                    value=details,
+                    height=500,
+                    disabled=True,
+                    key=f"history_details_{record['id']}"
+                )
+
+            else:
+
+                st.info(
+                    "No additional details were saved for this activity."
+                )
 
         else:
 
-            st.error("This history record could not be found.")
+            st.error("History record not found.")
 
-            if st.button("Back"):
+            if st.button("← Return to History"):
                 st.session_state.selected_history_id = None
                 st.rerun()
 
-    # -----------------------------------------
-    # SHOW HISTORY LIST
-    # -----------------------------------------
+    # =====================================================
+    # 2. DISPLAY COMPLETE HISTORY LIST
+    # =====================================================
 
     else:
 
@@ -3149,32 +3164,26 @@ elif page == "History":
 
         if not history:
 
-            st.info("You haven't performed any activities yet.")
+            st.info(
+                "📭 No activity history available yet. "
+                "Start asking questions to build your history!"
+            )
 
         else:
 
-            st.success(f"Total activities: {len(history)}")
+            st.success(
+                f"📚 Total activities recorded: {len(history)}"
+            )
 
             st.divider()
 
             for item in history:
 
-                # Supports dictionary or tuple results
-                if isinstance(item, dict):
-
-                    activity_id = item["id"]
-                    activity = item["activity"]
-                    details = item["details"]
-                    activity_page = item["page"]
-                    timestamp = item["timestamp"]
-
-                else:
-
-                    activity_id = item[0]
-                    activity = item[1]
-                    details = item[2]
-                    activity_page = item[3]
-                    timestamp = item[4]
+                activity_id = item.get("id")
+                activity = item.get("activity", "Activity")
+                details = item.get("details") or ""
+                activity_page = item.get("page", "Unknown page")
+                timestamp = item.get("timestamp", "Unknown date")
 
                 with st.container(border=True):
 
@@ -3190,13 +3199,18 @@ elif page == "History":
                             f"📅 {timestamp} | 📍 {activity_page}"
                         )
 
-                        # Display a small preview
-                        preview = (details or "").replace("\n", " ")
+                        preview = details.replace("\n", " ").strip()
 
-                        st.write(
-                            preview[:180] +
-                            ("..." if len(preview) > 180 else "")
-                        )
+                        if preview:
+
+                            st.write(
+                                preview[:200] +
+                                ("..." if len(preview) > 200 else "")
+                            )
+
+                        else:
+
+                            st.caption("No additional details available.")
 
                     with col2:
 
@@ -3210,4 +3224,3 @@ elif page == "History":
 
                             st.session_state.selected_history_id = activity_id
                             st.rerun()
-
