@@ -1741,7 +1741,7 @@ elif page == "Answer Paper Evaluation":
                         # -----------------------------------------
                         # EVALUATION PROMPT
                         # -----------------------------------------
-grading_prompt = f"""
+                    grading_prompt = f"""
             You are a strict but fair VTU university examination evaluator.
             
             Your task is to evaluate the student's COMPLETE handwritten answer
