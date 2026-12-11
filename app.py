@@ -1900,8 +1900,7 @@ elif page == "Answer Paper Evaluation":
                         # -----------------------------------------
                         # SEND BOTH DOCUMENTS TO GEMINI
                         # -----------------------------------------
-
-                        contents = [
+ contents = [
                             types.Part.from_bytes(
                                 data=question_bytes,
                                 mime_type=question_mime
