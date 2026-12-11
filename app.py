@@ -1752,13 +1752,14 @@ Your task is to evaluate the student's COMPLETE handwritten answer
 sheet against the uploaded question paper.
 
 QUESTION PAPER:
-{extracted_questions}
+Read and analyse the attached question paper directly.
+Identify all questions, sub-questions, and their maximum marks from the uploaded document.
 
 DEFAULT MARKS PER QUESTION:
 {max_marks}
 
 ADDITIONAL INSTRUCTIONS:
-{extra_instructions.strip() or "None"}
+Evaluate the student's answers carefully using the available textbook reference material.
 
 VTU TEXTBOOK REFERENCE:
 {context if context else "No relevant textbook passages were retrieved."}
