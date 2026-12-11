@@ -677,6 +677,10 @@ Content: {doc}
 # FAST GEMINI AI ANSWER GENERATION
 # =========================================================
 
+# =========================================================
+# STUDENT-FRIENDLY AI ANSWER GENERATION
+# =========================================================
+
 def generate_synthesized_answer(client, prompt, retrieved_sources):
 
     try:
@@ -685,35 +689,25 @@ def generate_synthesized_answer(client, prompt, retrieved_sources):
             model=GEMINI_MODEL,
             contents=prompt,
             config=types.GenerateContentConfig(
-                temperature=0.3,
-                max_output_tokens=1200
+                temperature=0.35,
+                max_output_tokens=3000
             )
         )
 
         if response and response.text:
             return response.text
 
-        return "Unable to generate an answer. Please try again."
+        return "The AI returned an empty response. Please try again."
 
     except Exception as e:
 
-        error = str(e)
+        st.error(f"AI Generation Error: {str(e)}")
 
-        if "503" in error or "UNAVAILABLE" in error:
-            return (
-                "The AI service is temporarily unavailable. "
-                "Your textbook passages were retrieved successfully. "
-                "Please try again shortly."
-            )
-
-        elif "429" in error:
-            return (
-                "The AI request limit has been reached. "
-                "Please try again later."
-            )
-
-        else:
-            return f"AI generation failed: {error}"
+        return (
+            "AI answer generation is currently unavailable. "
+            "The textbook passages were retrieved successfully, "
+            "but the AI could not process them."
+        )
             
 #===============
 # 9. PDF GENERATOR
@@ -996,26 +990,79 @@ if page == "Ask Your Doubt":
                     context, sources = format_context(results)
 
                     prompt = f"""
-You are an expert VTU professor and AI tutor.
+You are an intelligent AI academic tutor helping VTU engineering students
+understand their subjects and prepare for university examinations.
 
-Answer the student's question using ONLY the retrieved VTU textbook context.
+YOUR TASK:
+Read and understand the supplied VTU textbook passages carefully.
+Then explain the answer in your own words using clear, simple,
+student-friendly language.
 
-Instructions:
-1. Use textbook definitions and terminology.
-2. Explain the concepts clearly.
-3. Do not invent facts or references.
-4. If the context does not support an answer, clearly say so.
-5. Structure the answer using:
-   - Direct Definition / Core Idea
-   - Key Points / Breakdown
-   - Quick Exam Takeaway
-6. Include textbook page references.
+IMPORTANT:
+Do NOT simply copy and paste textbook paragraphs.
+Do NOT just summarize the retrieved passages.
+Understand the concepts and teach them to the student.
 
-TEXTBOOK CONTEXT:
+STRICT TEXTBOOK GROUNDING:
+1. Use the supplied textbook passages as your primary and only factual source.
+2. Preserve important technical terms, definitions and terminology.
+3. Explain difficult concepts using simpler language.
+4. Do not introduce unsupported facts or concepts.
+5. Do not invent examples, definitions or textbook references.
+6. If the supplied passages do not contain enough information,
+   clearly mention which part cannot be answered from the available material.
+7. Include the relevant book title and page references.
+
+ANSWER STYLE:
+Write like a knowledgeable professor explaining a topic to a student.
+
+Use this structure wherever appropriate:
+
+# Answer
+
+## 1. Introduction
+Introduce the concept in simple language.
+
+## 2. Definition
+Give the textbook-based definition and explain it in simpler words.
+
+## 3. Detailed Explanation
+Explain the concept step by step.
+Use numbered points and meaningful subheadings.
+Explain WHY and HOW wherever the textbook supports it.
+
+## 4. Important Points
+Highlight the important technical concepts that students should remember.
+
+## 5. Example
+Give an example only if it is supported by the textbook context.
+Otherwise, explain the concept without inventing an example.
+
+## 6. Quick Revision
+Provide a short summary of the most important points.
+
+## 7. Textbook References
+Mention the book title and relevant page numbers.
+
+WRITING REQUIREMENTS:
+- Use natural, fluent English.
+- Make the explanation easy for a 5th-semester CSE student to understand.
+- Avoid unnecessarily complicated sentences.
+- Avoid repeating the same information.
+- Do not make the answer excessively short.
+- Give enough detail to understand the concept properly.
+- Use bullet points for lists.
+- Use paragraphs for conceptual explanations.
+- Use tables for comparisons when appropriate.
+
+TEXTBOOK MATERIAL:
 {context}
 
-STUDENT QUESTION:
+STUDENT'S QUESTION:
 {question}
+
+Now carefully understand the textbook material and generate
+a complete, accurate and student-friendly explanation.
 """
 
                     synth_answer = generate_synthesized_answer(
