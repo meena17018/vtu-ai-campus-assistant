@@ -749,7 +749,6 @@ def generate_gemini_with_retry(client, contents, max_output_tokens=3000):
 def generate_synthesized_answer(client, prompt, retrieved_sources):
 
     try:
-
         response = generate_gemini_with_retry(
             client,
             prompt,
@@ -759,41 +758,12 @@ def generate_synthesized_answer(client, prompt, retrieved_sources):
         return response.text
 
     except Exception as e:
-
         st.error(f"AI Answer Generation Error: {e}")
 
         return (
             "The AI service is temporarily unavailable. "
-            "Your textbook passages were retrieved successfully. "
-            "Please try again."
+            "Your textbook passages were retrieved successfully."
         )
-
-
-def generate_synthesized_answer(client, prompt, retrieved_sources):
-
-    try:
-        response = generate_gemini_with_retry(
-    client,
-    prompt,
-    max_output_tokens=2500
-)
-
-return response.text
-       
-
-        if response and response.text:
-            return response.text
-
-        st.error("Gemini returned an empty response.")
-        return "No AI answer was generated."
-
-    except Exception as e:
-
-        st.error("GEMINI API ERROR")
-
-        st.exception(e)
-
-        return "AI generation failed. Check the error displayed above."
 
 #===============
 # 9. PDF GENERATOR
