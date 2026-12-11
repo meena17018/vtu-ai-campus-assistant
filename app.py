@@ -8,7 +8,7 @@ import hmac
 import fitz
 import streamlit as st
 import chromadb
-
+import json
 from sentence_transformers import SentenceTransformer
 from rank_bm25 import BM25Okapi
 from google import genai
@@ -1589,22 +1589,192 @@ Do not claim that this is an official VTU university evaluation.
                     )
 
 
+
+# =========================================================
+# EXTRACT QUESTIONS FROM UPLOADED QUESTION PAPER
+# =========================================================
+
+def extract_questions_from_pdf(client, uploaded_pdf):
+
+    pdf_bytes = uploaded_pdf.getvalue()
+
+    prompt = """
+You are an expert VTU examination question paper reader.
+
+Read the uploaded question paper carefully.
+
+Extract ALL actual questions, including:
+- Main questions
+- Subquestions (a), (b), (c)
+- Questions containing internal choices
+
+Instructions:
+1. Preserve the original question wording.
+2. Do not skip any question.
+3. Do not include instructions, page numbers or headings.
+4. Do not invent questions.
+5. Return ONLY valid JSON.
+
+Required format:
+
+[
+    {
+        "question": "Complete question text",
+        "marks": 5
+    },
+    {
+        "question": "Another question",
+        "marks": 10
+    }
+]
+
+If marks are not clearly mentioned, use 5.
+"""
+
+    contents = [
+        types.Part.from_bytes(
+            data=pdf_bytes,
+            mime_type="application/pdf"
+        ),
+        prompt
+    ]
+
+    response = generate_gemini_with_retry(
+        client,
+        contents,
+        max_output_tokens=5000
+    )
+
+    raw_text = response.text.strip()
+
+    raw_text = re.sub(
+        r"^```(?:json)?\s*|\s*```$",
+        "",
+        raw_text
+    )
+
+    questions = json.loads(raw_text)
+
+    if not isinstance(questions, list):
+        raise ValueError("Invalid question extraction format.")
+
+    return questions
+
+
+
+
+
+
+# =========================================================
+# 15. GENERATE PDF NOTES
+# =========================================================
+
 # =========================================================
 # 15. GENERATE PDF NOTES
 # =========================================================
 
 elif page == "Generate PDF Notes":
 
-    st.header("📄 Interactive Q&A Study Notes & PDF Builder")
+    st.header("📄 VTU Question Paper to Answer Generator")
 
     st.caption(
-        "Add questions individually, choose marks and generate "
-        "textbook-grounded answers in one PDF."
+        "Upload a question paper or enter questions manually. "
+        "Generate textbook-grounded answers and download complete PDF notes."
     )
 
     if "pdf_questions" not in st.session_state:
-
         st.session_state.pdf_questions = []
+
+    if "generated_notes" not in st.session_state:
+        st.session_state.generated_notes = ""
+
+    # =====================================================
+    # OPTION 1: UPLOAD QUESTION PAPER
+    # =====================================================
+
+    st.subheader("📚 Option 1: Upload VTU Question Paper")
+
+    uploaded_question_paper = st.file_uploader(
+        "Upload your question paper PDF",
+        type=["pdf"],
+        key="bulk_question_paper"
+    )
+
+    if uploaded_question_paper:
+
+        st.success(
+            f"Uploaded: {uploaded_question_paper.name}"
+        )
+
+        if st.button(
+            "🚀 Read Question Paper & Generate All Answers",
+            type="primary",
+            use_container_width=True
+        ):
+
+            try:
+
+                with st.spinner(
+                    "Reading question paper and extracting questions..."
+                ):
+
+                    extracted_questions = extract_questions_from_pdf(
+                        client,
+                        uploaded_question_paper
+                    )
+
+                if not extracted_questions:
+
+                    st.warning(
+                        "No questions could be extracted."
+                    )
+
+                else:
+
+                    st.session_state.pdf_questions = []
+
+                    for item in extracted_questions:
+
+                        question = str(
+                            item.get("question", "")
+                        ).strip()
+
+                        marks = item.get("marks", 5)
+
+                        try:
+                            marks = int(marks)
+                        except (ValueError, TypeError):
+                            marks = 5
+
+                        if marks not in [2, 5, 8, 10, 15, 20]:
+                            marks = 5
+
+                        if question:
+
+                            st.session_state.pdf_questions.append({
+                                "question": question,
+                                "marks": f"{marks} Marks"
+                            })
+
+                    st.success(
+                        f"Extracted {len(st.session_state.pdf_questions)} questions!"
+                    )
+
+                    st.rerun()
+
+            except Exception as e:
+
+                st.error(
+                    f"Question paper processing failed: {e}"
+                )
+
+    st.markdown("---")
+
+    # =====================================================
+    # OPTION 2: MANUAL QUESTION ENTRY
+    # =====================================================
+
+    st.subheader("✍️ Option 2: Enter Exam Questions Manually")
 
     with st.form(
         "add_question_form",
@@ -1616,44 +1786,48 @@ elif page == "Generate PDF Notes":
         with col1:
 
             new_q = st.text_input(
-                "Enter Exam Question:",
-                placeholder="e.g., Define Software Engineering."
+                "Enter Exam Question",
+                placeholder="e.g., Explain the principles of Software Engineering."
             )
 
         with col2:
 
             new_marks = st.selectbox(
-                "Allotted Marks:",
+                "Allotted Marks",
                 ["2 Marks", "5 Marks", "8 Marks", "10 Marks"],
                 index=1
             )
 
         submitted = st.form_submit_button(
-            "➕ Add Question to List",
-            type="secondary"
+            "➕ Add Question",
+            use_container_width=True
         )
 
         if submitted:
 
-            if not new_q.strip():
-
-                st.warning("Please enter a question.")
-
-            else:
+            if new_q.strip():
 
                 st.session_state.pdf_questions.append({
                     "question": new_q.strip(),
                     "marks": new_marks
                 })
 
-                st.success(
-                    f"Added Q{len(st.session_state.pdf_questions)}."
-                )
+                st.success("Question added successfully!")
+
+            else:
+
+                st.warning("Please enter a question.")
+
+    st.markdown("---")
+
+    # =====================================================
+    # DISPLAY QUESTION LIST
+    # =====================================================
 
     if st.session_state.pdf_questions:
 
         st.subheader(
-            f"📋 Added Questions ({len(st.session_state.pdf_questions)})"
+            f"📋 Question Bank ({len(st.session_state.pdf_questions)} Questions)"
         )
 
         for idx, item in enumerate(
@@ -1661,40 +1835,36 @@ elif page == "Generate PDF Notes":
             1
         ):
 
-            q_col, del_col = st.columns([5, 1])
-
-            with q_col:
-
-                st.markdown(
-                    f"**Q{idx}.** {item['question']} "
-                    f"— `{item['marks']}`"
-                )
-
-            with del_col:
-
-                if st.button(
-                    "Remove",
-                    key=f"del_q_{idx}"
-                ):
-
-                    st.session_state.pdf_questions.pop(idx - 1)
-                    st.rerun()
-
-        btn_col1, btn_col2 = st.columns([2, 1])
-
-        with btn_col1:
-
-            generate_all = st.button(
-                "✨ Generate Answers & Build PDF",
-                type="primary"
+            st.markdown(
+                f"**Q{idx}.** {item['question']} "
+                f"— `{item['marks']}`"
             )
 
-        with btn_col2:
+        col1, col2 = st.columns(2)
 
-            if st.button("🗑️ Clear All Questions"):
+        with col1:
+
+            generate_all = st.button(
+                "✨ Generate All Answers & Create PDF",
+                type="primary",
+                use_container_width=True
+            )
+
+        with col2:
+
+            if st.button(
+                "🗑️ Clear All Questions",
+                use_container_width=True
+            ):
 
                 st.session_state.pdf_questions = []
+                st.session_state.generated_notes = ""
+
                 st.rerun()
+
+        # =================================================
+        # GENERATE ANSWERS
+        # =================================================
 
         if generate_all:
 
@@ -1702,22 +1872,24 @@ elif page == "Generate PDF Notes":
 
             progress = st.progress(0)
 
-            status_box = st.empty()
+            status = st.empty()
+
+            total = len(st.session_state.pdf_questions)
 
             for idx, item in enumerate(
                 st.session_state.pdf_questions,
                 1
             ):
 
-                q_text = item["question"]
-                m_text = item["marks"]
+                question = item["question"]
+                marks = item["marks"]
 
-                status_box.info(
-                    f"Generating Q{idx}/{len(st.session_state.pdf_questions)}..."
+                status.info(
+                    f"Generating answer {idx}/{total}..."
                 )
 
                 results, match_score = hybrid_retrieve(
-                    q_text,
+                    question,
                     model,
                     collection,
                     documents,
@@ -1728,121 +1900,127 @@ elif page == "Generate PDF Notes":
 
                 if not results:
 
-                    ans_block = (
-                        f"### Q{idx}. {q_text} ({m_text})\n"
-                        "No answer found in the uploaded textbooks.\n"
+                    answer = (
+                        "No relevant information was found "
+                        "in the uploaded VTU textbooks. "
+                        "Please upload the relevant textbook."
                     )
 
                 else:
 
                     context, sources = format_context(results)
 
-                    if m_text == "2 Marks":
-
-                        cal = """
-Give a concise 2-mark answer:
-- One clear definition.
-- Two important points.
-"""
-
-                    elif m_text == "5 Marks":
-
-                        cal = """
-Give a detailed 5-mark answer:
-- Introduction or definition.
-- Five well-explained points.
-- Short conclusion.
-"""
-
-                    elif m_text == "8 Marks":
-
-                        cal = """
-Give a detailed 8-mark answer:
-- Suitable introduction.
-- Seven or eight explained points.
-- Relevant examples when supported.
-- Short conclusion.
-"""
-
-                    else:
-
-                        cal = """
-Give a comprehensive 10-mark answer:
-- Introduction.
-- Logical subheadings.
-- Eight to ten detailed points.
-- Advantages or importance.
-- Conclusion.
-"""
-
                     prompt = f"""
-You are an expert VTU professor.
+You are an experienced VTU professor and student-friendly AI tutor.
 
-Generate an examination-ready answer for {m_text}.
-
-Use ONLY the retrieved textbook material.
-
-{cal}
-
-Include textbook page references.
-Do not invent facts or unsupported examples.
-
-TEXTBOOK CONTEXT:
-{context}
+Your task is to generate an excellent examination-ready answer.
 
 QUESTION:
-{q_text}
+{question}
+
+MARKS:
+{marks}
+
+TEXTBOOK MATERIAL:
+{context}
+
+STRICT INSTRUCTIONS:
+
+1. Read and understand the supplied textbook material.
+2. Generate a clear, meaningful answer using the textbook concepts.
+3. Do not simply copy the textbook passages.
+4. Explain difficult concepts in simple student-friendly English.
+5. Preserve important technical terminology.
+6. Organize the answer using suitable headings and numbered points.
+7. Include definitions, explanations and examples when supported.
+8. Match the answer length to the allotted marks.
+9. Do not invent unsupported textbook facts.
+10. Include the textbook name and page references.
+
+ANSWER STRUCTURE:
+
+- Definition / Introduction
+- Detailed Explanation
+- Important Points
+- Examples (if available in the textbook)
+- Conclusion
+
+For comparison questions, use a neat comparison table.
+
+For diagram-based questions, explain the diagram and its components
+if the supplied textbook material supports them.
+
+Generate a complete answer suitable for a VTU engineering examination.
 """
 
-                    llm_ans = generate_synthesized_answer(
-                        client,
-                        prompt,
-                        sources
-                    )
+                    try:
 
-                    ans_block = (
-                        f"### Q{idx}. {q_text} ({m_text})\n"
-                        f"{llm_ans}\n"
-                    )
+                        response = generate_gemini_with_retry(
+                            client,
+                            prompt,
+                            max_output_tokens=2500
+                        )
 
-                compiled_sections.append(ans_block)
+                        answer = response.text
 
-                progress.progress(
-                    idx / len(st.session_state.pdf_questions)
+                    except Exception as e:
+
+                        answer = (
+                            f"AI generation failed for this question: {e}"
+                        )
+
+                compiled_sections.append(
+                    f"""
+Q{idx}. {question}
+
+Marks: {marks}
+
+{answer}
+
+--------------------------------------------------
+"""
                 )
 
-            status_box.empty()
+                progress.progress(idx / total)
 
-            full_notes_md = "\n---\n".join(compiled_sections)
+            status.empty()
+
+            full_notes = "\n\n".join(compiled_sections)
+
+            st.session_state.generated_notes = full_notes
 
             pdf_bytes = build_qa_pdf(
-                "Custom VTU Question Bank",
-                f"{len(st.session_state.pdf_questions)} Questions",
-                full_notes_md
+                "VTU Question Paper Answers",
+                f"{total} Questions",
+                full_notes
             )
 
             st.success(
-                "✅ Your study notes have been generated!"
+                "Your question paper answers have been generated!"
             )
 
             st.download_button(
-                label="⬇️ Download Complete Q&A Study Notes",
+                "⬇️ Download Complete Answer PDF",
                 data=pdf_bytes,
-                file_name="VTU_Custom_QA_Notes.pdf",
+                file_name="VTU_Question_Paper_Answers.pdf",
                 mime="application/pdf",
-                type="primary"
+                type="primary",
+                use_container_width=True
             )
 
-            st.markdown("---")
+    # =====================================================
+    # DISPLAY GENERATED ANSWERS
+    # =====================================================
 
-            st.markdown(full_notes_md)
+    if st.session_state.generated_notes:
 
-    else:
+        st.markdown("---")
 
-        st.info(
-            "Add your first exam question to start building your notes."
+        st.subheader("🤖 Generated Student-Friendly Answers")
+
+        st.markdown(
+            st.session_state.generated_notes
         )
-
 
 # =========================================================
 # 16. TEXTBOOK MANAGEMENT
