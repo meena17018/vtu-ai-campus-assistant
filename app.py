@@ -91,29 +91,26 @@ def register_user(username, email, password):
 
     finally:
         conn.close()
+        
  def authenticate_user(username, password):
-
     conn = sqlite3.connect(AUTH_DB)
 
     try:
         result = conn.execute(
-            """
-            SELECT password
-            FROM users
-            WHERE username = ?
-            """,
+            "SELECT password FROM users WHERE username = ?",
             (username.strip(),)
         ).fetchone()
 
-        if result:
-            stored_password = result[0]
-            entered_password = hash_password(password)
+        if result is None:
+            return False
 
-            return hmac.compare_digest(
-                stored_password,
-                entered_password
-            )
+        stored_password = result[0]
+        entered_password = hash_password(password)
 
+        return hmac.compare_digest(stored_password, entered_password)
+
+    except sqlite3.Error as e:
+        st.error(f"Database error: {e}")
         return False
 
     finally:
