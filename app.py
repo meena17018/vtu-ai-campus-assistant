@@ -239,24 +239,24 @@ def get_activity_history(email, limit=500):
     finally:
         conn.close()
 
-  def get_activity_by_id(activity_id):
-    conn = sqlite3.connect(AUTH_DB)
-    conn.row_factory = sqlite3.Row
-
-    try:
-        row = conn.execute(
-            """
-            SELECT id, activity, details, page, timestamp
-            FROM activity_history
-            WHERE id = ? AND username = ?
-            """,
-            (activity_id, st.session_state.username)
-        ).fetchone()
-
-        return dict(row) if row else None
-
-    finally:
-        conn.close()
+    def get_activity_by_id(activity_id):
+            conn = sqlite3.connect(AUTH_DB)
+            conn.row_factory = sqlite3.Row
+        
+            try:
+                row = conn.execute(
+                    """
+                    SELECT id, activity, details, page, timestamp
+                    FROM activity_history
+                    WHERE id = ? AND username = ?
+                    """,
+                    (activity_id, st.session_state.username)
+                ).fetchone()
+        
+                return dict(row) if row else None
+        
+            finally:
+                conn.close()
 
 # =========================================================
 # 4. LOGIN PAGE DESIGN
