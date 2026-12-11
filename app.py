@@ -160,25 +160,22 @@ def authenticate_user(username, password):
 # 3. USER ACCOUNT AND HISTORY FUNCTIONS
 # =========================================================
 
-def get_user_email(login_value):
+# =========================================================
+# HISTORY MANAGEMENT FUNCTIONS
+# =========================================================
 
-    if not login_value:
-        return ""
+def get_user_email(login_value):
 
     conn = sqlite3.connect(AUTH_DB)
 
     try:
-
         result = conn.execute(
             """
             SELECT email
             FROM users
             WHERE username = ? OR LOWER(email) = LOWER(?)
             """,
-            (
-                login_value.strip(),
-                login_value.strip()
-            )
+            (login_value.strip(), login_value.strip())
         ).fetchone()
 
         return result[0].strip().lower() if result else ""
@@ -187,32 +184,17 @@ def get_user_email(login_value):
         conn.close()
 
 
-def log_activity(
-    activity_type,
-    details="",
-    page="",
-    email_override=None
-):
+def log_activity(activity_type, details="", page=""):
 
     username = st.session_state.get("username", "")
+    email = st.session_state.get("user_email", "")
 
-    email = (
-        email_override
-        or st.session_state.get("user_email", "")
-    )
-
-    if not email and username:
-        email = get_user_email(username)
-
-    if not email:
+    if not username or not email:
         return
-
-    email = email.strip().lower()
 
     conn = sqlite3.connect(AUTH_DB)
 
     try:
-
         conn.execute(
             """
             INSERT INTO activity_history
@@ -220,8 +202,8 @@ def log_activity(
             VALUES (?, ?, ?, ?, ?)
             """,
             (
-                username or email.split("@")[0],
-                email,
+                username,
+                email.lower(),
                 activity_type,
                 page,
                 str(details)
@@ -236,14 +218,10 @@ def log_activity(
 
 def get_activity_history(email, limit=500):
 
-    if not email:
-        return []
-
     conn = sqlite3.connect(AUTH_DB)
 
     try:
-
-        rows = conn.execute(
+        return conn.execute(
             """
             SELECT
                 activity_type,
@@ -255,14 +233,11 @@ def get_activity_history(email, limit=500):
             ORDER BY id DESC
             LIMIT ?
             """,
-            (email.strip(), limit)
+            (email, limit)
         ).fetchall()
-
-        return rows
 
     finally:
         conn.close()
-
 
 # =========================================================
 # 4. LOGIN PAGE DESIGN
@@ -1432,10 +1407,13 @@ with header_col2:
         f"**👤 {st.session_state.username}**"
     )
 
-    if st.button(
-        "Logout",
-        use_container_width=True
-    ):
+    if st.button("Logout", use_container_width=True):
+
+    st.session_state.authenticated = False
+    st.session_state.username = ""
+    st.session_state.user_email = ""
+
+    st.rerun()
 
         st.session_state.authenticated = False
 
@@ -1639,6 +1617,20 @@ a complete, accurate and student-friendly explanation.
                         prompt,
                         sources
                     )
+                    log_activity(
+                        "Question Answered",
+                        f"""
+                    QUESTION:
+                    {question}
+
+                    GENERATED AI ANSWER:
+                    {synth_answer}
+
+                    TEXTBOOK MATCH SCORE:
+                    {match_score}%
+                    """,
+                        "Ask Your Doubt"
+                    )
 
                     st.success(
                         f"📚 Textbook retrieval completed. "
@@ -1801,7 +1793,23 @@ QUESTION ({marks}):
                         prompt,
                         sources
                     )
-
+                    log_activity(
+                        "Exam Answer Generated",
+                         f"""
+                    QUESTION:
+                    {exam_q}
+                    
+                    MARKS:
+                    {marks}
+                    
+                    GENERATED ANSWER:
+                    {answer}
+                    
+                    TEXTBOOK MATCH SCORE:
+                    {match_score}%
+                    """,
+                        "Generate Exam Answers"
+                    )
                     st.success(
                         f"Grounded Exam Answer | Match Score: {match_score}%"
                     )
@@ -2212,6 +2220,26 @@ Do not estimate or invent marks.
                         )
 
                         if response and response.text:
+                            log_activity(
+                                "Answer Paper Evaluated",
+                                f"""
+                            QUESTION PAPER:
+                            {question_paper.name}
+                            
+                            ANSWER SHEET:
+                            {answer_sheet.name}
+                            
+                            SPECIFIC QUESTION:
+                            {eval_question if eval_question.strip() else "Automatically identified"}
+                            
+                            MAXIMUM MARKS SETTING:
+                            {max_marks}
+                            
+                            EVALUATION REPORT:
+                            {response.text}
+                            """,
+                                "Answer Paper Evaluation"
+                            )
 
                             st.markdown("---")
 
@@ -3020,34 +3048,37 @@ elif page == "Textbook Management":
 # =========================================================
 # 24. HISTORY
 # =========================================================
+# =========================================================
+# 17. PERSONAL ACTIVITY HISTORY
+# =========================================================
 
 elif page == "History":
 
-    st.header(
-        "📜 My Activity History"
-    )
+    st.header("📜 My Learning History")
 
     st.caption(
-        "Your personal learning activity, questions and account history."
+        "Track your visited pages, questions, generated answers "
+        "and academic activities."
     )
 
     username = st.session_state.username
-
     email = st.session_state.user_email
 
     st.markdown("---")
 
+    # -----------------------------------------------------
+    # ACCOUNT INFORMATION
+    # -----------------------------------------------------
+
     col1, col2 = st.columns(2)
 
     with col1:
-
         st.metric(
             "Account Username",
             username
         )
 
     with col2:
-
         st.metric(
             "Registered Email",
             email
@@ -3055,35 +3086,233 @@ elif page == "History":
 
     st.markdown("---")
 
-    st.subheader(
-        "📚 Your Recent Activities"
-    )
+    # -----------------------------------------------------
+    # FETCH HISTORY
+    # -----------------------------------------------------
 
     history = get_activity_history(email)
 
     if history:
 
-        for (
-            activity_type,
-            page_name,
-            details,
-            created_at
-        ) in history:
+        total_activities = len(history)
 
-            with st.container(border=True):
+        visited_pages = len([
+            item for item in history
+            if item[0] == "Navigation"
+        ])
 
-                st.markdown(
-                    f"**{activity_type}**"
-                )
+        questions_answered = len([
+            item for item in history
+            if item[0] == "Question Answered"
+        ])
 
-                st.caption(
-                    f"Page: {page_name} | Date: {created_at}"
-                )
+        exam_answers = len([
+            item for item in history
+            if item[0] == "Exam Answer Generated"
+        ])
 
-                st.write(details)
+        evaluations = len([
+            item for item in history
+            if item[0] == "Answer Paper Evaluated"
+        ])
+
+        # -------------------------------------------------
+        # ACTIVITY STATISTICS
+        # -------------------------------------------------
+
+        st.subheader("📊 Your Activity Overview")
+
+        c1, c2, c3, c4 = st.columns(4)
+
+        c1.metric(
+            "Total Activities",
+            total_activities
+        )
+
+        c2.metric(
+            "Questions Answered",
+            questions_answered
+        )
+
+        c3.metric(
+            "Exam Answers",
+            exam_answers
+        )
+
+        c4.metric(
+            "Evaluations",
+            evaluations
+        )
+
+        st.markdown("---")
+
+        # -------------------------------------------------
+        # FILTER HISTORY
+        # -------------------------------------------------
+
+        st.subheader("🔍 Filter Your History")
+
+        filter_option = st.selectbox(
+            "Select Activity Type",
+            [
+                "All Activities",
+                "Visited Pages",
+                "Questions Answered",
+                "Exam Answers Generated",
+                "Answer Paper Evaluations"
+            ]
+        )
+
+        filter_mapping = {
+            "All Activities": None,
+            "Visited Pages": "Navigation",
+            "Questions Answered": "Question Answered",
+            "Exam Answers Generated": "Exam Answer Generated",
+            "Answer Paper Evaluations": "Answer Paper Evaluated"
+        }
+
+        selected_type = filter_mapping[filter_option]
+
+        filtered_history = [
+            item for item in history
+            if selected_type is None or item[0] == selected_type
+        ]
+
+        st.caption(
+            f"Showing {len(filtered_history)} activities"
+        )
+
+        st.markdown("---")
+
+        # -------------------------------------------------
+        # DISPLAY HISTORY
+        # -------------------------------------------------
+
+        st.subheader("🕒 Your Recent Activities")
+
+        if filtered_history:
+
+            for index, item in enumerate(filtered_history, 1):
+
+                activity_type, page_name, details, created_at = item
+
+                if activity_type == "Navigation":
+
+                    icon = "🧭"
+
+                elif activity_type == "Question Answered":
+
+                    icon = "💬"
+
+                elif activity_type == "Exam Answer Generated":
+
+                    icon = "📝"
+
+                elif activity_type == "Answer Paper Evaluated":
+
+                    icon = "📊"
+
+                else:
+
+                    icon = "📚"
+
+                with st.expander(
+                    f"{icon} {activity_type} | {created_at}"
+                ):
+
+                    st.caption(
+                        f"Page: {page_name}"
+                    )
+
+                    if activity_type == "Navigation":
+
+                        st.info(
+                            details
+                        )
+
+                    elif activity_type == "Question Answered":
+
+                        st.markdown("### ❓ Your Question")
+
+                        question_match = re.search(
+                            r"QUESTION:\s*(.*?)\s*GENERATED AI ANSWER:",
+                            details,
+                            re.DOTALL
+                        )
+
+                        answer_match = re.search(
+                            r"GENERATED AI ANSWER:\s*(.*?)\s*TEXTBOOK MATCH SCORE:",
+                            details,
+                            re.DOTALL
+                        )
+
+                        score_match = re.search(
+                            r"TEXTBOOK MATCH SCORE:\s*(.*)",
+                            details,
+                            re.DOTALL
+                        )
+
+                        st.write(
+                            question_match.group(1).strip()
+                            if question_match else "Question unavailable"
+                        )
+
+                        st.markdown("### 🤖 AI-Generated Answer")
+
+                        st.markdown(
+                            answer_match.group(1).strip()
+                            if answer_match else details
+                        )
+
+                        if score_match:
+                            st.caption(
+                                score_match.group(1).strip()
+                            )
+
+                    elif activity_type == "Exam Answer Generated":
+
+                        st.markdown("### ❓ Exam Question")
+
+                        st.write(details.split(
+                            "MARKS:"
+                        )[0].replace("QUESTION:", "").strip())
+
+                        st.markdown("### 📖 Generated Exam Answer")
+
+                        answer_match = re.search(
+                            r"GENERATED ANSWER:\s*(.*?)\s*TEXTBOOK MATCH SCORE:",
+                            details,
+                            re.DOTALL
+                        )
+
+                        if answer_match:
+                            st.markdown(
+                                answer_match.group(1).strip()
+                            )
+                        else:
+                            st.write(details)
+
+                    elif activity_type == "Answer Paper Evaluated":
+
+                        st.markdown("### 📊 Evaluation Report")
+
+                        st.markdown(details)
+
+                    else:
+
+                        st.write(details)
+
+        else:
+
+            st.info(
+                "No activities found for this filter."
+            )
 
     else:
 
         st.info(
-            "No activities recorded yet."
+            "Your learning history is empty. "
+            "Start asking questions or generating exam answers "
+            "to see your activities here."
         )
+
