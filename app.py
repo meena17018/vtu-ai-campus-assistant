@@ -892,6 +892,76 @@ def build_qa_pdf(topic, marks_label, qa_markdown):
 
     return bytes(pdf_bytes)
 
+def extract_questions_from_pdf(client, uploaded_pdf):
+
+    pdf_bytes = uploaded_pdf.getvalue()
+
+    prompt = """
+You are an expert VTU examination question paper reader.
+
+Read the uploaded question paper carefully.
+
+Extract ALL actual questions, including:
+- Main questions
+- Subquestions (a), (b), (c)
+- Questions containing internal choices
+
+Instructions:
+1. Preserve the original question wording.
+2. Do not skip any question.
+3. Do not include instructions, page numbers or headings.
+4. Do not invent questions.
+5. Return ONLY valid JSON.
+
+Required format:
+
+[
+    {
+        "question": "Complete question text",
+        "marks": 5
+    },
+    {
+        "question": "Another question",
+        "marks": 10
+    }
+]
+
+If marks are not clearly mentioned, use 5.
+"""
+
+    contents = [
+        types.Part.from_bytes(
+            data=pdf_bytes,
+            mime_type="application/pdf"
+        ),
+        prompt
+    ]
+
+    response = generate_gemini_with_retry(
+        client,
+        contents,
+        max_output_tokens=5000
+    )
+
+    raw_text = response.text.strip()
+
+    raw_text = re.sub(
+        r"^```(?:json)?\s*|\s*```$",
+        "",
+        raw_text
+    )
+
+    questions = json.loads(raw_text)
+
+    if not isinstance(questions, list):
+        raise ValueError("Invalid question extraction format.")
+
+    return questions
+
+
+
+
+
 
 # =========================================================
 # 10. MAIN WEBSITE HEADER
@@ -1593,76 +1663,6 @@ Do not claim that this is an official VTU university evaluation.
 # =========================================================
 # EXTRACT QUESTIONS FROM UPLOADED QUESTION PAPER
 # =========================================================
-
-def extract_questions_from_pdf(client, uploaded_pdf):
-
-    pdf_bytes = uploaded_pdf.getvalue()
-
-    prompt = """
-You are an expert VTU examination question paper reader.
-
-Read the uploaded question paper carefully.
-
-Extract ALL actual questions, including:
-- Main questions
-- Subquestions (a), (b), (c)
-- Questions containing internal choices
-
-Instructions:
-1. Preserve the original question wording.
-2. Do not skip any question.
-3. Do not include instructions, page numbers or headings.
-4. Do not invent questions.
-5. Return ONLY valid JSON.
-
-Required format:
-
-[
-    {
-        "question": "Complete question text",
-        "marks": 5
-    },
-    {
-        "question": "Another question",
-        "marks": 10
-    }
-]
-
-If marks are not clearly mentioned, use 5.
-"""
-
-    contents = [
-        types.Part.from_bytes(
-            data=pdf_bytes,
-            mime_type="application/pdf"
-        ),
-        prompt
-    ]
-
-    response = generate_gemini_with_retry(
-        client,
-        contents,
-        max_output_tokens=5000
-    )
-
-    raw_text = response.text.strip()
-
-    raw_text = re.sub(
-        r"^```(?:json)?\s*|\s*```$",
-        "",
-        raw_text
-    )
-
-    questions = json.loads(raw_text)
-
-    if not isinstance(questions, list):
-        raise ValueError("Invalid question extraction format.")
-
-    return questions
-
-
-
-
 
 
 # =========================================================
