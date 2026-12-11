@@ -1409,11 +1409,7 @@ with header_col2:
 
     if st.button("Logout", use_container_width=True):
 
-    st.session_state.authenticated = False
-    st.session_state.username = ""
-    st.session_state.user_email = ""
-
-    st.rerun()
+    
 
         st.session_state.authenticated = False
 
