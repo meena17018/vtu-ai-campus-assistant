@@ -670,16 +670,19 @@ Content: {doc}
 # 8. GEMINI AI ANSWER GENERATION
 # =========================================================
 
+# =========================================================
+# GEMINI AI WITH AUTOMATIC RETRIES
+# =========================================================
+
 def generate_synthesized_answer(client, prompt, retrieved_sources):
 
-    models_to_try = [
-        GEMINI_MODEL,
-        "gemini-3.5-flash-lite"
-    ]
+    import random
 
-    errors = []
+    model_name = GEMINI_MODEL
 
-    for model_name in models_to_try:
+    max_attempts = 4
+
+    for attempt in range(max_attempts):
 
         try:
 
@@ -693,29 +696,39 @@ def generate_synthesized_answer(client, prompt, retrieved_sources):
             )
 
             if response and response.text:
-
                 return response.text
-
-            errors.append(
-                f"{model_name}: Empty response received."
-            )
 
         except Exception as e:
 
-            errors.append(
-                f"{model_name}: {str(e)}"
-            )
+            error_message = str(e)
 
-    # Display the actual API error instead of hiding it.
+            # Retry temporary server errors.
+            if any(code in error_message for code in [
+                "503", "UNAVAILABLE",
+                "429", "500", "502", "504"
+            ]):
 
-    with st.expander("🔧 Gemini API Error Details", expanded=True):
+                if attempt < max_attempts - 1:
 
-        for error in errors:
-            st.error(error)
+                    wait_time = (2 ** attempt) + random.uniform(0, 1)
+
+                    st.warning(
+                        f"Gemini is temporarily busy. "
+                        f"Retrying in {wait_time:.1f} seconds..."
+                    )
+
+                    time.sleep(wait_time)
+
+                    continue
+
+            st.error(f"Gemini API Error: {error_message}")
+            break
 
     return (
-        "⚠️ Gemini could not generate an answer. "
-        "Please check the API error details above."
+        "Gemini is temporarily unavailable. "
+        "Your textbook passages were retrieved successfully, "
+        "but AI answer generation could not be completed. "
+        "Please try again shortly."
     )
 
 # =========================================================
