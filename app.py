@@ -1904,7 +1904,7 @@ This is an AI-generated practice evaluation and not an official VTU result.
 TOTAL MARKS CALCULATION:
 
 1. Evaluate every question and sub-question separately.
-2. Award marks based on the correctness and completeness of the student's answer.
+2. Award marks based on the correctness and completeness of the student answer.
 3. Display the marks obtained and maximum marks for each question.
 4. Add the marks obtained for all questions and sub-questions.
 5. Calculate the total maximum marks.
