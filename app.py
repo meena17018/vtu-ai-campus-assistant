@@ -680,35 +680,44 @@ Content: {doc}
 # =========================================================
 # STUDENT-FRIENDLY AI ANSWER GENERATION
 # =========================================================
+# =========================================================
+# FAST AI GENERATION WITH MODEL FALLBACK
+# =========================================================
 
 def generate_synthesized_answer(client, prompt, retrieved_sources):
 
-    try:
+    models_to_try = [
+        "gemini-4-hydrogen",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash-lite"
+    ]
 
-        response = client.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                temperature=0.35,
-                max_output_tokens=3000
+    for model_name in models_to_try:
+
+        try:
+
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    temperature=0.35,
+                    max_output_tokens=2500
+                )
             )
-        )
 
-        if response and response.text:
-            return response.text
+            if response and response.text:
+                return response.text
 
-        return "The AI returned an empty response. Please try again."
+        except Exception:
+            continue
 
-    except Exception as e:
+    return (
+        "The AI service is temporarily unavailable. "
+        "Your VTU textbook passages have been retrieved, "
+        "but answer generation could not be completed. "
+        "Please try again."
+    )
 
-        st.error(f"AI Generation Error: {str(e)}")
-
-        return (
-            "AI answer generation is currently unavailable. "
-            "The textbook passages were retrieved successfully, "
-            "but the AI could not process them."
-        )
-            
 #===============
 # 9. PDF GENERATOR
 # =========================================================
