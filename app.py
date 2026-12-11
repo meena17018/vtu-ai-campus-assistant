@@ -4,7 +4,7 @@ import time
 import hashlib
 import sqlite3
 import zipfile
-
+import hmac
 import fitz
 import streamlit as st
 import chromadb
@@ -91,15 +91,14 @@ def register_user(username, email, password):
 
     finally:
         conn.close()
+ def authenticate_user(username, password):
 
-
-def authenticate_user(username, password):
     conn = sqlite3.connect(AUTH_DB)
 
     try:
         result = conn.execute(
             """
-            SELECT username, password
+            SELECT password
             FROM users
             WHERE username = ?
             """,
@@ -107,14 +106,13 @@ def authenticate_user(username, password):
         ).fetchone()
 
         if result:
-            stored_password = result[1]
+            stored_password = result[0]
             entered_password = hash_password(password)
 
-            if hashlib.compare_digest(
+            return hmac.compare_digest(
                 stored_password,
                 entered_password
-            ):
-                return True
+            )
 
         return False
 
@@ -122,29 +120,46 @@ def authenticate_user(username, password):
         conn.close()
 
 
+
 # =========================================================
 # 3. LOGIN PAGE DESIGN
 # =========================================================
+
+# =========================================================
+# 3. LOGIN PAGE DESIGN
+# =========================================================
+
 def login_page():
 
-    # ---------- PAGE STYLING ----------
+    # ---------------- CSS DESIGN ----------------
+
     st.markdown("""
     <style>
 
     .stApp {
-        background: linear-gradient(135deg, #080d20, #111a38, #241443);
+        background: linear-gradient(
+            135deg,
+            #080d20,
+            #111a38,
+            #241443
+        );
     }
 
     .login-heading {
-        font-size: 42px;
+        font-size: 38px;
         font-weight: 800;
-        color: white;
+        color: #ffffff;
         text-align: center;
-        margin-top: 35px;
+        margin-top: 65px;
+        line-height: 1.5;
     }
 
     .login-heading span {
-        background: linear-gradient(90deg, #a78bfa, #38bdf8);
+        background: linear-gradient(
+            90deg,
+            #a78bfa,
+            #38bdf8
+        );
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
     }
@@ -153,15 +168,16 @@ def login_page():
         text-align: center;
         color: #cbd5e1;
         font-size: 16px;
-        margin-bottom: 25px;
+        line-height: 1.8;
+        margin: 25px 0;
     }
 
     .feature-box {
         background: rgba(255,255,255,0.07);
         border: 1px solid rgba(255,255,255,0.12);
-        padding: 15px;
+        padding: 16px;
         border-radius: 12px;
-        margin: 10px 0;
+        margin: 13px 0;
         color: white;
         font-size: 15px;
     }
@@ -170,15 +186,23 @@ def login_page():
         text-align: center;
         color: #94a3b8;
         font-size: 11px;
-        margin-top: 35px;
+        margin-top: 40px;
         letter-spacing: 2px;
     }
 
     </style>
     """, unsafe_allow_html=True)
 
-    # ---------- TWO COLUMN LAYOUT ----------
-    left, right = st.columns([1.2, 1], gap="large")
+    # ---------------- TWO COLUMN LAYOUT ----------------
+
+    left, right = st.columns(
+        [1.2, 1],
+        gap="large"
+    )
+
+    # =================================================
+    # LEFT SIDE - PROJECT INTRODUCTION
+    # =================================================
 
     with left:
 
@@ -191,6 +215,7 @@ def login_page():
         <div class="login-subtitle">
             Your intelligent academic companion.
             <br><br>
+
             Learn smarter, prepare better and excel
             in your VTU examinations with
             textbook-grounded AI assistance.
@@ -217,117 +242,31 @@ def login_page():
         </div>
         """, unsafe_allow_html=True)
 
+    # =================================================
+    # RIGHT SIDE - LOGIN AND SIGNUP
+    # =================================================
+
     with right:
 
         st.markdown("<br><br>", unsafe_allow_html=True)
 
         st.markdown("## 🔐 Welcome Back")
-        st.caption("Sign in to continue your learning journey.")
 
-        login_tab, signup_tab = st.tabs(["Login", "Create Account"])
-
-        # ---------- LOGIN ----------
-        with login_tab:
-
-            username = st.text_input(
-                "Username",
-                key="login_username"
-            )
-
-            password = st.text_input(
-                "Password",
-                type="password",
-                key="login_password"
-            )
-
-            if st.button("Login", use_container_width=True):
-
-                if username.strip() == "" or password == "":
-                    st.warning("Please enter both username and password.")
-
-                else:
-                    user = authenticate_user(username, password)
-
-                    if user:
-                        st.session_state["logged_in"] = True
-                        st.session_state["username"] = username
-                        st.success("Login successful!")
-                        st.rerun()
-
-                    else:
-                        st.error("Invalid username or password.")
-
-        # ---------- SIGNUP ----------
-        with signup_tab:
-
-            new_username = st.text_input(
-                "Choose Username",
-                key="signup_username"
-            )
-
-            new_password = st.text_input(
-                "Create Password",
-                type="password",
-                key="signup_password"
-            )
-
-            confirm_password = st.text_input(
-                "Confirm Password",
-                type="password",
-                key="confirm_password"
-            )
-
-            if st.button("Create Account", use_container_width=True):
-
-                if not new_username.strip() or not new_password:
-                    st.warning("Please fill in all fields.")
-
-                elif new_password != confirm_password:
-                    st.error("Passwords do not match.")
-
-                elif len(new_password) < 6:
-                    st.warning("Password must contain at least 6 characters.")
-
-                else:
-                    success = register_user(
-                        new_username.strip(),
-                        new_password
-                    )
-
-                    if success:
-                        st.success("Account created successfully! Please login.")
-
-                    else:
-                        st.error("Username already exists.")
-
-                   
-
-    left_col, right_col = st.columns([1.15, 0.85], gap="large")
-
- 
-
-    with right_col:
-
-        st.markdown("<br><br>", unsafe_allow_html=True)
-
-        st.markdown("""
-        <div class="login-card">
-            <div class="login-card-title">
-                Welcome Back 👋
-            </div>
-
-          
-
-        auth_mode = st.radio(
-            "Choose an option",
-            ["Login", "Create Account"],
-            horizontal=True,
-            label_visibility="collapsed"
+        st.caption(
+            "Sign in to continue your learning journey."
         )
 
-        if auth_mode == "Login":
+        login_tab, signup_tab = st.tabs(
+            ["Login", "Create Account"]
+        )
 
-            with st.form("login_form"):
+        # =============================================
+        # LOGIN FORM
+        # =============================================
+
+        with login_tab:
+
+            with st.form("vtu_login_form"):
 
                 username = st.text_input(
                     "Username",
@@ -349,22 +288,34 @@ def login_page():
                 if submitted:
 
                     if not username.strip() or not password:
-                        st.warning("Please enter your username and password.")
+
+                        st.warning(
+                            "Please enter your username and password."
+                        )
 
                     elif authenticate_user(username, password):
 
                         st.session_state.authenticated = True
+
                         st.session_state.username = username.strip()
 
                         st.success("Login successful!")
+
                         st.rerun()
 
                     else:
-                        st.error("Invalid username or password.")
 
-        else:
+                        st.error(
+                            "Invalid username or password."
+                        )
 
-            with st.form("signup_form"):
+        # =============================================
+        # SIGNUP FORM
+        # =============================================
+
+        with signup_tab:
+
+            with st.form("vtu_signup_form"):
 
                 new_username = st.text_input(
                     "Choose Username",
@@ -396,38 +347,61 @@ def login_page():
 
                 if submitted:
 
-                    if not new_username.strip() or not new_email.strip():
-                        st.warning("Please fill in all the fields.")
+                    if (
+                        not new_username.strip()
+                        or not new_email.strip()
+                        or not new_password
+                        or not confirm_password
+                    ):
+
+                        st.warning(
+                            "Please fill in all the fields."
+                        )
 
                     elif len(new_password) < 8:
-                        st.warning("Password must contain at least 8 characters.")
+
+                        st.warning(
+                            "Password must contain at least 8 characters."
+                        )
 
                     elif new_password != confirm_password:
-                        st.error("Passwords do not match.")
 
-                    elif "@" not in new_email or "." not in new_email:
-                        st.error("Please enter a valid email address.")
+                        st.error(
+                            "Passwords do not match."
+                        )
+
+                    elif not re.fullmatch(
+                        r"[^@\s]+@[^@\s]+\.[^@\s]+",
+                        new_email.strip()
+                    ):
+
+                        st.error(
+                            "Please enter a valid email address."
+                        )
 
                     else:
 
                         success, message = register_user(
-                            new_username,
-                            new_email,
+                            new_username.strip(),
+                            new_email.strip(),
                             new_password
                         )
 
                         if success:
-                            st.success(message + " Please log in.")
+
+                            st.success(
+                                message + " You can now log in."
+                            )
+
                         else:
+
                             st.error(message)
 
-        st.markdown("""
-        <div class="login-bottom">
-            Secure access · Personalized learning · Academic excellence
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown("---")
 
-
+        st.caption(
+            "🔒 Secure access · Personalized learning · Academic excellence"
+        )
 # =========================================================
 # 4. AUTHENTICATION INITIALIZATION
 # =========================================================
