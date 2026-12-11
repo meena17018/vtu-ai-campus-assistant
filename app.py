@@ -686,37 +686,24 @@ Content: {doc}
 
 def generate_synthesized_answer(client, prompt, retrieved_sources):
 
-    models_to_try = [
-        "gemini-4-hydrogen",
-        "gemini-3.6-flash",
-        "gemini-3.5-flash-lite"
-    ]
-
-    for model_name in models_to_try:
-
-        try:
-
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    temperature=0.35,
-                    max_output_tokens=2500
-                )
+    try:
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                temperature=0.3,
+                max_output_tokens=3000
             )
+        )
 
-            if response and response.text:
-                return response.text
+        if response and response.text:
+            return response.text
 
-        except Exception:
-            continue
+        return "Unable to generate an answer. Please try again."
 
-    return (
-        "The AI service is temporarily unavailable. "
-        "Your VTU textbook passages have been retrieved, "
-        "but answer generation could not be completed. "
-        "Please try again."
-    )
+    except Exception as e:
+        st.error(f"AI generation failed: {e}")
+        return "AI generation is temporarily unavailable."
 
 #===============
 # 9. PDF GENERATOR
