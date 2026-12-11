@@ -239,6 +239,25 @@ def get_activity_history(email, limit=500):
     finally:
         conn.close()
 
+  def get_activity_by_id(activity_id):
+    conn = sqlite3.connect(AUTH_DB)
+    conn.row_factory = sqlite3.Row
+
+    try:
+        row = conn.execute(
+            """
+            SELECT id, activity, details, page, timestamp
+            FROM activity_history
+            WHERE id = ? AND username = ?
+            """,
+            (activity_id, st.session_state.username)
+        ).fetchone()
+
+        return dict(row) if row else None
+
+    finally:
+        conn.close()
+
 # =========================================================
 # 4. LOGIN PAGE DESIGN
 # =========================================================
@@ -1496,12 +1515,22 @@ if page == "Ask Your Doubt":
             )
 
         else:
-
+            answer=response.text
             log_activity(
                 "Question Asked",
-                question,
+                f"""
+            QUESTION:
+            {question}
+            
+            AI GENERATED ANSWER:
+            {synth_answer}
+            
+            MATCH SCORE:
+            {match_score}%
+            """,
                 "Ask Your Doubt"
             )
+            
 
             with st.spinner(
                 "Retrieving textbook passages and generating explanation..."
@@ -1729,10 +1758,19 @@ elif page == "Generate Exam Answers":
             )
 
         else:
-
+            answer = response.text
             log_activity(
                 "Exam Answer Generated",
-                exam_q,
+                f"""
+            QUESTION:
+            {exam_q}
+            
+            MARKS:
+            {marks}
+            
+            AI GENERATED ANSWER:
+            {answer}
+            """,
                 "Generate Exam Answers"
             )
 
@@ -3050,265 +3088,125 @@ elif page == "Textbook Management":
 
 elif page == "History":
 
-    st.header("📜 My Learning History")
+    st.title("📚 Your Complete History")
+    st.write("Revisit your previous questions, AI answers and activities.")
 
-    st.caption(
-        "Track your visited pages, questions, generated answers "
-        "and academic activities."
-    )
+    # Initialize selected history
+    if "selected_history_id" not in st.session_state:
+        st.session_state.selected_history_id = None
 
-    username = st.session_state.username
-    email = st.session_state.user_email
+    # -----------------------------------------
+    # SHOW SELECTED HISTORY DETAIL
+    # -----------------------------------------
 
-    st.markdown("---")
+    if st.session_state.selected_history_id is not None:
 
-    # -----------------------------------------------------
-    # ACCOUNT INFORMATION
-    # -----------------------------------------------------
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-        st.metric(
-            "Account Username",
-            username
+        record = get_activity_by_id(
+            st.session_state.selected_history_id
         )
 
-    with col2:
-        st.metric(
-            "Registered Email",
-            email
-        )
+        if record:
 
-    st.markdown("---")
+            if st.button("← Back to History"):
+                st.session_state.selected_history_id = None
+                st.rerun()
 
-    # -----------------------------------------------------
-    # FETCH HISTORY
-    # -----------------------------------------------------
+            st.divider()
 
-    history = get_activity_history(email)
+            st.subheader(record["activity"])
 
-    if history:
+            st.caption(
+                f"📅 {record['timestamp']} | "
+                f"📍 {record['page']}"
+            )
 
-        total_activities = len(history)
+            st.divider()
 
-        visited_pages = len([
-            item for item in history
-            if item[0] == "Navigation"
-        ])
+            st.markdown("### 📝 Complete Question and Answer")
 
-        questions_answered = len([
-            item for item in history
-            if item[0] == "Question Answered"
-        ])
-
-        exam_answers = len([
-            item for item in history
-            if item[0] == "Exam Answer Generated"
-        ])
-
-        evaluations = len([
-            item for item in history
-            if item[0] == "Answer Paper Evaluated"
-        ])
-
-        # -------------------------------------------------
-        # ACTIVITY STATISTICS
-        # -------------------------------------------------
-
-        st.subheader("📊 Your Activity Overview")
-
-        c1, c2, c3, c4 = st.columns(4)
-
-        c1.metric(
-            "Total Activities",
-            total_activities
-        )
-
-        c2.metric(
-            "Questions Answered",
-            questions_answered
-        )
-
-        c3.metric(
-            "Exam Answers",
-            exam_answers
-        )
-
-        c4.metric(
-            "Evaluations",
-            evaluations
-        )
-
-        st.markdown("---")
-
-        # -------------------------------------------------
-        # FILTER HISTORY
-        # -------------------------------------------------
-
-        st.subheader("🔍 Filter Your History")
-
-        filter_option = st.selectbox(
-            "Select Activity Type",
-            [
-                "All Activities",
-                "Visited Pages",
-                "Questions Answered",
-                "Exam Answers Generated",
-                "Answer Paper Evaluations"
-            ]
-        )
-
-        filter_mapping = {
-            "All Activities": None,
-            "Visited Pages": "Navigation",
-            "Questions Answered": "Question Answered",
-            "Exam Answers Generated": "Exam Answer Generated",
-            "Answer Paper Evaluations": "Answer Paper Evaluated"
-        }
-
-        selected_type = filter_mapping[filter_option]
-
-        filtered_history = [
-            item for item in history
-            if selected_type is None or item[0] == selected_type
-        ]
-
-        st.caption(
-            f"Showing {len(filtered_history)} activities"
-        )
-
-        st.markdown("---")
-
-        # -------------------------------------------------
-        # DISPLAY HISTORY
-        # -------------------------------------------------
-
-        st.subheader("🕒 Your Recent Activities")
-
-        if filtered_history:
-
-            for index, item in enumerate(filtered_history, 1):
-
-                activity_type, page_name, details, created_at = item
-
-                if activity_type == "Navigation":
-
-                    icon = "🧭"
-
-                elif activity_type == "Question Answered":
-
-                    icon = "💬"
-
-                elif activity_type == "Exam Answer Generated":
-
-                    icon = "📝"
-
-                elif activity_type == "Answer Paper Evaluated":
-
-                    icon = "📊"
-
-                else:
-
-                    icon = "📚"
-
-                with st.expander(
-                    f"{icon} {activity_type} | {created_at}"
-                ):
-
-                    st.caption(
-                        f"Page: {page_name}"
-                    )
-
-                    if activity_type == "Navigation":
-
-                        st.info(
-                            details
-                        )
-
-                    elif activity_type == "Question Answered":
-
-                        st.markdown("### ❓ Your Question")
-
-                        question_match = re.search(
-                            r"QUESTION:\s*(.*?)\s*GENERATED AI ANSWER:",
-                            details,
-                            re.DOTALL
-                        )
-
-                        answer_match = re.search(
-                            r"GENERATED AI ANSWER:\s*(.*?)\s*TEXTBOOK MATCH SCORE:",
-                            details,
-                            re.DOTALL
-                        )
-
-                        score_match = re.search(
-                            r"TEXTBOOK MATCH SCORE:\s*(.*)",
-                            details,
-                            re.DOTALL
-                        )
-
-                        st.write(
-                            question_match.group(1).strip()
-                            if question_match else "Question unavailable"
-                        )
-
-                        st.markdown("### 🤖 AI-Generated Answer")
-
-                        st.markdown(
-                            answer_match.group(1).strip()
-                            if answer_match else details
-                        )
-
-                        if score_match:
-                            st.caption(
-                                score_match.group(1).strip()
-                            )
-
-                    elif activity_type == "Exam Answer Generated":
-
-                        st.markdown("### ❓ Exam Question")
-
-                        st.write(details.split(
-                            "MARKS:"
-                        )[0].replace("QUESTION:", "").strip())
-
-                        st.markdown("### 📖 Generated Exam Answer")
-
-                        answer_match = re.search(
-                            r"GENERATED ANSWER:\s*(.*?)\s*TEXTBOOK MATCH SCORE:",
-                            details,
-                            re.DOTALL
-                        )
-
-                        if answer_match:
-                            st.markdown(
-                                answer_match.group(1).strip()
-                            )
-                        else:
-                            st.write(details)
-
-                    elif activity_type == "Answer Paper Evaluated":
-
-                        st.markdown("### 📊 Evaluation Report")
-
-                        st.markdown(details)
-
-                    else:
-
-                        st.write(details)
+            # Display the complete originally saved content
+            st.text_area(
+                "Original History Details",
+                value=record["details"] or "",
+                height=450,
+                disabled=True,
+                key=f"history_details_{record['id']}"
+            )
 
         else:
+            st.error("This history record could not be found.")
 
-            st.info(
-                "No activities found for this filter."
-            )
+            if st.button("Back"):
+                st.session_state.selected_history_id = None
+                st.rerun()
+
+    # -----------------------------------------
+    # SHOW HISTORY LIST
+    # -----------------------------------------
 
     else:
 
-        st.info(
-            "Your learning history is empty. "
-            "Start asking questions or generating exam answers "
-            "to see your activities here."
-        )
+        history = get_activity_history()
+
+        if not history:
+
+            st.info("You haven't performed any activities yet.")
+
+        else:
+
+            st.success(f"Total activities: {len(history)}")
+
+            st.divider()
+
+            for item in history:
+
+                # Supports dictionary or tuple results
+                if isinstance(item, dict):
+                    activity_id = item["id"]
+                    activity = item["activity"]
+                    details = item["details"]
+                    activity_page = item["page"]
+                    timestamp = item["timestamp"]
+
+                else:
+                    activity_id = item[0]
+                    activity = item[1]
+                    details = item[2]
+                    activity_page = item[3]
+                    timestamp = item[4]
+
+                with st.container(border=True):
+
+                    col1, col2 = st.columns([5, 1])
+
+                    with col1:
+
+                        st.markdown(
+                            f"### 📌 {activity}"
+                        )
+
+                        st.caption(
+                            f"📅 {timestamp} | 📍 {activity_page}"
+                        )
+
+                        # Display a small preview
+                        preview = (details or "").replace("\n", " ")
+
+                        st.write(
+                            preview[:180] +
+                            ("..." if len(preview) > 180 else "")
+                        )
+
+                    with col2:
+
+                        st.write("")
+
+                        if st.button(
+                            "View ↗",
+                            key=f"view_history_{activity_id}",
+                            use_container_width=True
+                        ):
+
+                            st.session_state.selected_history_id = activity_id
+                            st.rerun()
 
