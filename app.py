@@ -42,15 +42,17 @@ AUTH_DB = "vtu_users.db"
 def init_auth_db():
     conn = sqlite3.connect(AUTH_DB)
 
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT UNIQUE NOT NULL,
-            email TEXT UNIQUE NOT NULL,
-            password TEXT NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
+   conn.execute("""
+    CREATE TABLE IF NOT EXISTS activity_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL,
+        email TEXT NOT NULL,
+        activity_type TEXT NOT NULL,
+        page TEXT,
+        details TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+""")
 
     conn.commit()
     conn.close()
@@ -132,12 +134,170 @@ def authenticate_user(username, password):
         conn.close()
         
 
+    # =========================================================
+# HISTORY MANAGEMENT FUNCTIONS
+# =========================================================
 
+def get_user_email(username):
+
+    conn = sqlite3.connect(AUTH_DB)
+
+    try:
+        result = conn.execute(
+            "SELECT email FROM users WHERE username = ?",
+            (username.strip(),)
+        ).fetchone()
+
+        return result[0] if result else ""
+
+    finally:
+        conn.close()
+
+
+def log_activity(activity_type, details="", page=""):
+
+    username = st.session_state.get("username", "")
+
+    if not username:
+        return
+
+    email = get_user_email(username)
+
+    if not email:
+        return
+
+    conn = sqlite3.connect(AUTH_DB)
+
+    try:
+        conn.execute(
+            """
+            INSERT INTO activity_history
+            (username, email, activity_type, page, details)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (username, email, activity_type, page, str(details))
+        )
+
+        conn.commit()
+
+    finally:
+        conn.close()
+
+
+def get_activity_history(email, limit=500):
+
+    conn = sqlite3.connect(AUTH_DB)
+
+    try:
+        return conn.execute(
+            """
+            SELECT activity_type, page, details, created_at
+            FROM activity_history
+            WHERE email = ?
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (email, limit)
+        ).fetchall()
+
+    finally:
+        conn.close()
 
 
 # =========================================================
 # 3. LOGIN PAGE DESIGN
 # =========================================================
+
+# =========================================================
+# USER ACTIVITY HISTORY
+# =========================================================
+
+def get_user_email(username):
+
+    conn = sqlite3.connect(AUTH_DB)
+
+    try:
+        result = conn.execute(
+            "SELECT email FROM users WHERE username = ?",
+            (username.strip(),)
+        ).fetchone()
+
+        return result[0] if result else ""
+
+    finally:
+        conn.close()
+
+
+def log_activity(
+    activity_type,
+    details="",
+    page="",
+    email_override=None
+):
+
+    username = st.session_state.get("username", "")
+
+    if not username and not email_override:
+        return
+
+    email = email_override or get_user_email(username)
+
+    if not email:
+        return
+
+    conn = sqlite3.connect(AUTH_DB)
+
+    try:
+
+        conn.execute(
+            """
+            INSERT INTO activity_history
+            (username, email, activity_type, page, details)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                username or email.split("@")[0],
+                email,
+                activity_type,
+                page,
+                str(details)
+            )
+        )
+
+        conn.commit()
+
+    finally:
+        conn.close()
+
+
+def get_activity_history(email, limit=500):
+
+    conn = sqlite3.connect(AUTH_DB)
+
+    try:
+
+        rows = conn.execute(
+            """
+            SELECT
+                activity_type,
+                page,
+                details,
+                created_at
+            FROM activity_history
+            WHERE email = ?
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (email, limit)
+        ).fetchall()
+
+        return rows
+
+    finally:
+        conn.close()
+
+
+
 
 # =========================================================
 # 3. LOGIN PAGE DESIGN
@@ -1115,10 +1275,22 @@ page = st.sidebar.radio(
         "Generate Exam Answers",
         "Answer Paper Evaluation",
         "Generate PDF Notes",
-        "Textbook Management"
+        "Textbook Management",
+        "History"
     ]
 )
+# Record navigation history
 
+if st.session_state.get("previous_page") != page:
+
+    log_activity(
+        "Navigation",
+        f"Visited {page}",
+        page
+    )
+
+    st.session_state.previous_page = page
+    
 st.sidebar.markdown("---")
 
 st.sidebar.success(
@@ -2369,3 +2541,38 @@ elif page == "Textbook Management":
                         st.error(
                             f"Delete failed: {e}"
                         )
+
+elif page == "History":
+    st.header("📜 My Activity History")
+
+    st.caption(
+        "Your personal learning activity, questions and account history."
+    )
+
+    username = st.session_state.username
+    email = get_user_email(username)
+
+    st.markdown("---")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.metric("Account Username", username)
+
+    with col2:
+        st.metric("Registered Email", email)
+
+    st.markdown("---")
+    st.subheader("📚 Your Recent Activities")
+
+    history = get_activity_history(email)
+
+    if history:
+        for activity_type, page_name, details, created_at in history:
+            with st.container(border=True):
+                st.markdown(f"**{activity_type}**")
+                st.caption(f"Page: {page_name} | Date: {created_at}")
+                st.write(details)
+    else:
+        st.info("No activities recorded yet.")
+
