@@ -127,138 +127,49 @@ def authenticate_user(username, password):
 # =========================================================
 
 def login_page():
-
     st.markdown("""
-    <style>
+<div class="login-logo">🎓</div>
 
-    .stApp {
-        background:
-        radial-gradient(circle at 10% 10%,
-        #172554 0%, #0b1120 45%, #080d19 100%);
-    }
+<div class="login-title">
+    VTU Campus<br>
+    <span class="login-gradient">
+        Knowledge Assistant
+    </span>
+</div>
 
-    header[data-testid="stHeader"] {
-        background: transparent;
-    }
+<div class="login-description">
+    Your intelligent academic companion.
 
-    #MainMenu {
-        visibility: hidden;
-    }
+    Learn smarter, prepare better and excel
+    in your VTU examinations with
+    textbook-grounded AI assistance.
+</div>
 
-    footer {
-        visibility: hidden;
-    }
+<div class="login-feature">
+    <span class="feature-icon">📚</span>
+    Ask doubts using VTU textbooks
+</div>
 
-    .login-wrapper {
-        padding: 35px 25px;
-        min-height: 650px;
-    }
+<div class="login-feature">
+    <span class="feature-icon">✨</span>
+    Generate exam-ready answers
+</div>
 
-    .login-logo {
-        font-size: 65px;
-        margin-bottom: 18px;
-    }
+<div class="login-feature">
+    <span class="feature-icon">📝</span>
+    Evaluate handwritten answer papers
+</div>
 
-    .login-title {
-        font-size: 43px;
-        font-weight: 800;
-        color: #ffffff;
-        line-height: 1.2;
-        margin-bottom: 20px;
-    }
+<div class="login-feature">
+    <span class="feature-icon">📄</span>
+    Generate personalized PDF notes
+</div>
 
-    .login-gradient {
-        background: linear-gradient(
-            90deg,
-            #818cf8,
-            #c084fc,
-            #60a5fa
-        );
-
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-
-    .login-description {
-        color: #cbd5e1;
-        font-size: 17px;
-        line-height: 1.8;
-        max-width: 510px;
-        margin-bottom: 35px;
-    }
-
-    .login-feature {
-        display: flex;
-        align-items: center;
-        gap: 15px;
-        background: rgba(255,255,255,0.055);
-        border: 1px solid rgba(255,255,255,0.09);
-        padding: 15px 18px;
-        border-radius: 13px;
-        margin-bottom: 13px;
-        color: #e2e8f0;
-        font-size: 15px;
-    }
-
-    .feature-icon {
-        font-size: 23px;
-    }
-
-    .login-footer {
-        margin-top: 45px;
-        color: #94a3b8;
-        font-size: 11px;
-        letter-spacing: 2px;
-        font-weight: 600;
-    }
-
-    .login-card {
-        background: rgba(15, 23, 42, 0.92);
-        border: 1px solid rgba(148,163,184,0.2);
-        border-radius: 22px;
-        padding: 30px;
-        box-shadow: 0 20px 60px rgba(0,0,0,0.35);
-    }
-
-    .login-card-title {
-        color: white;
-        font-size: 29px;
-        font-weight: 750;
-        margin-bottom: 7px;
-    }
-
-    .login-card-subtitle {
-        color: #94a3b8;
-        font-size: 14px;
-        margin-bottom: 25px;
-    }
-
-    div[data-testid="stTextInput"] label {
-        color: #e2e8f0 !important;
-    }
-
-    div[data-testid="stTextInput"] input {
-        background: #111c32 !important;
-        color: white !important;
-        border: 1px solid #334155 !important;
-        border-radius: 10px !important;
-    }
-
-    div[data-testid="stButton"] button {
-        border-radius: 10px;
-        font-weight: 650;
-        min-height: 45px;
-    }
-
-    .login-bottom {
-        text-align: center;
-        color: #64748b;
-        font-size: 12px;
-        margin-top: 22px;
-    }
-
-    </style>
-    """, unsafe_allow_html=True)
+<div class="login-footer">
+    YOUR ACCOUNT · YOUR LEARNING · YOUR PROGRESS
+</div>
+""", unsafe_allow_html=True)
+   
 
     left_col, right_col = st.columns([1.15, 0.85], gap="large")
 
