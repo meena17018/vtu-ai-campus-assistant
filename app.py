@@ -215,6 +215,71 @@ def log_activity(activity_type, details="", page=""):
     finally:
         conn.close()
 
+    # =========================================================
+# HISTORY FUNCTIONS
+# =========================================================
+
+def get_activity_history(username=None):
+
+    if username is None:
+        username = st.session_state.get("username")
+
+    if not username:
+        return []
+
+    conn = sqlite3.connect(AUTH_DB)
+    conn.row_factory = sqlite3.Row
+
+    try:
+        cursor = conn.cursor()
+
+        cursor.execute(
+            """
+            SELECT id, activity, details, page, timestamp
+            FROM activity_history
+            WHERE username = ?
+            ORDER BY id DESC
+            """,
+            (username,)
+        )
+
+        rows = cursor.fetchall()
+
+        return [dict(row) for row in rows]
+
+    finally:
+        conn.close()
+
+
+def get_activity_by_id(activity_id):
+
+    username = st.session_state.get("username")
+
+    if not username:
+        return None
+
+    conn = sqlite3.connect(AUTH_DB)
+    conn.row_factory = sqlite3.Row
+
+    try:
+        cursor = conn.cursor()
+
+        cursor.execute(
+            """
+            SELECT id, activity, details, page, timestamp
+            FROM activity_history
+            WHERE id = ? AND username = ?
+            """,
+            (activity_id, username)
+        )
+
+        row = cursor.fetchone()
+
+        return dict(row) if row else None
+
+    finally:
+        conn.close()
+    
 
     def get_activity_history(username=None):
 
