@@ -304,54 +304,7 @@ def login_page():
 
     left_col, right_col = st.columns([1.15, 0.85], gap="large")
 
-    with left_col:
-
-        st.markdown("""
-        <div class="login-wrapper">
-
-            <div class="login-logo">🎓</div>
-
-            <div class="login-title">
-                VTU Campus<br>
-                <span class="login-gradient">
-                    Knowledge Assistant
-                </span>
-            </div>
-
-            <div class="login-description">
-                Your intelligent academic companion.
-
-                Learn smarter, prepare better and excel
-                in your VTU examinations with
-                textbook-grounded AI assistance.
-            </div>
-
-            <div class="login-feature">
-                <span class="feature-icon">📚</span>
-                Ask doubts using VTU textbooks
-            </div>
-
-            <div class="login-feature">
-                <span class="feature-icon">✨</span>
-                Generate exam-ready answers
-            </div>
-
-            <div class="login-feature">
-                <span class="feature-icon">📝</span>
-                Evaluate handwritten answer papers
-            </div>
-
-            <div class="login-feature">
-                <span class="feature-icon">📄</span>
-                Generate personalized PDF notes
-            </div>
-
-            <div class="login-footer">
-                YOUR ACCOUNT · YOUR LEARNING · YOUR PROGRESS
-            </div>
-
-        </div>
-        """, unsafe_allow_html=True)
+ 
 
     with right_col:
 
