@@ -101,9 +101,15 @@ def authenticate_user(username, password):
     conn = sqlite3.connect(AUTH_DB)
 
     try:
+        login_value = username.strip()
+
         result = conn.execute(
-            "SELECT password FROM users WHERE username = ?",
-            (username.strip(),)
+            """
+            SELECT password
+            FROM users
+            WHERE username = ? OR LOWER(email) = LOWER(?)
+            """,
+            (login_value, login_value)
         ).fetchone()
 
         if result is None:
