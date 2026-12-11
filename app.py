@@ -354,29 +354,32 @@ def get_activity_history(username=None):
 
         conn.close()
 
-    def get_activity_by_id(activity_id):
+# =========================================================
+# GET A SINGLE HISTORY RECORD
+# =========================================================
 
-        try:
-            # Get the logged-in user's history
-            history = get_activity_history()
-    
-            if not history:
-                return None
-    
-            # Find the selected activity
-            for record in history:
-    
-                if str(record.get("id")) == str(activity_id):
-                    return record
-    
+def get_activity_by_id(activity_id):
+
+    try:
+
+        # Retrieve the logged-in user's history
+        history = get_activity_history()
+
+        if not history:
             return None
-    
-        except Exception as e:
-    
-            st.error(f"Unable to open history record: {e}")
-    
-            return None
-            
+
+        # Find the requested record
+        for record in history:
+
+            if str(record.get("id")) == str(activity_id):
+                return record
+
+        return None
+
+    except Exception as e:
+
+        st.error(f"Unable to retrieve history: {e}")
+        return None
 
 # =========================================================
 # 4. LOGIN PAGE DESIGN
