@@ -3085,7 +3085,6 @@ elif page == "Textbook Management":
 # =========================================================
 # 17. PERSONAL ACTIVITY HISTORY
 # =========================================================
-
 elif page == "History":
 
     st.title("📚 Your Complete History")
@@ -3124,7 +3123,6 @@ elif page == "History":
 
             st.markdown("### 📝 Complete Question and Answer")
 
-            # Display the complete originally saved content
             st.text_area(
                 "Original History Details",
                 value=record["details"] or "",
@@ -3134,6 +3132,7 @@ elif page == "History":
             )
 
         else:
+
             st.error("This history record could not be found.")
 
             if st.button("Back"):
@@ -3144,69 +3143,71 @@ elif page == "History":
     # SHOW HISTORY LIST
     # -----------------------------------------
 
+    else:
+
+        history = get_activity_history()
+
+        if not history:
+
+            st.info("You haven't performed any activities yet.")
+
         else:
 
-                history = get_activity_history()
-        
-                if not history:
-        
-                    st.info("You haven't performed any activities yet.")
-        
+            st.success(f"Total activities: {len(history)}")
+
+            st.divider()
+
+            for item in history:
+
+                # Supports dictionary or tuple results
+                if isinstance(item, dict):
+
+                    activity_id = item["id"]
+                    activity = item["activity"]
+                    details = item["details"]
+                    activity_page = item["page"]
+                    timestamp = item["timestamp"]
+
                 else:
-        
-                    st.success(f"Total activities: {len(history)}")
-        
-                    st.divider()
-        
-                    for item in history:
-        
-                        # Supports dictionary or tuple results
-                        if isinstance(item, dict):
-                            activity_id = item["id"]
-                            activity = item["activity"]
-                            details = item["details"]
-                            activity_page = item["page"]
-                            timestamp = item["timestamp"]
-        
-                        else:
-                            activity_id = item[0]
-                            activity = item[1]
-                            details = item[2]
-                            activity_page = item[3]
-                            timestamp = item[4]
-        
-                        with st.container(border=True):
-        
-                            col1, col2 = st.columns([5, 1])
-        
-                            with col1:
-        
-                                st.markdown(
-                                    f"### 📌 {activity}"
-                                )
-        
-                                st.caption(
-                                    f"📅 {timestamp} | 📍 {activity_page}"
-                                )
-        
-                                # Display a small preview
-                                preview = (details or "").replace("\n", " ")
-        
-                                st.write(
-                                    preview[:180] +
-                                    ("..." if len(preview) > 180 else "")
-                                )
-        
-                            with col2:
-        
-                                st.write("")
-        
-                                if st.button(
-                                    "View ↗",
-                                    key=f"view_history_{activity_id}",
-                                    use_container_width=True
-                                ):
-        
-                                    st.session_state.selected_history_id = activity_id
-                                    st.rerun()
+
+                    activity_id = item[0]
+                    activity = item[1]
+                    details = item[2]
+                    activity_page = item[3]
+                    timestamp = item[4]
+
+                with st.container(border=True):
+
+                    col1, col2 = st.columns([5, 1])
+
+                    with col1:
+
+                        st.markdown(
+                            f"### 📌 {activity}"
+                        )
+
+                        st.caption(
+                            f"📅 {timestamp} | 📍 {activity_page}"
+                        )
+
+                        # Display a small preview
+                        preview = (details or "").replace("\n", " ")
+
+                        st.write(
+                            preview[:180] +
+                            ("..." if len(preview) > 180 else "")
+                        )
+
+                    with col2:
+
+                        st.write("")
+
+                        if st.button(
+                            "View ↗",
+                            key=f"view_history_{activity_id}",
+                            use_container_width=True
+                        ):
+
+                            st.session_state.selected_history_id = activity_id
+                            st.rerun()
 
