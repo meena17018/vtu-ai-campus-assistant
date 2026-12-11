@@ -1925,6 +1925,7 @@ PERCENTAGE: __ %
 
 Ensure that the total marks are calculated by adding the individual marks awarded.
 Do not estimate or invent marks.
+"""
                         # -----------------------------------------
                         # SEND BOTH DOCUMENTS TO GEMINI
                         # -----------------------------------------
@@ -1993,7 +1994,7 @@ Do not estimate or invent marks.
                     st.error(
                         f"Evaluation failed: {str(e)}"
                     )
-"""
+
 
 
 # =========================================================
