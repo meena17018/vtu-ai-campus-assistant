@@ -986,7 +986,7 @@ def generate_gemini_with_retry(client, contents, max_output_tokens=3000):
 
 def generate_synthesized_answer(client, prompt, retrieved_sources):
 
-    try:
+    try: 
         response = generate_gemini_with_retry(
             client,
             prompt,
