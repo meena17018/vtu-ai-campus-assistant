@@ -695,12 +695,14 @@ Content: {doc}
 # GEMINI GENERATION WITH AUTOMATIC RETRIES
 # =========================================================
 
+# =========================================================
+# 8. GEMINI AI ANSWER GENERATION
+# =========================================================
+
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 
 def generate_gemini_with_retry(client, contents, max_output_tokens=3000):
-
-    import random
 
     last_error = None
 
@@ -737,11 +739,34 @@ def generate_gemini_with_retry(client, contents, max_output_tokens=3000):
                 raise
 
             if attempt < 2:
-                time.sleep((2 ** attempt) + random.uniform(0, 0.5))
+                time.sleep(1.5)
 
     raise Exception(
-        f"Gemini remained unavailable after 3 attempts: {last_error}"
+        f"Gemini failed after 3 attempts: {last_error}"
     )
+
+
+def generate_synthesized_answer(client, prompt, retrieved_sources):
+
+    try:
+
+        response = generate_gemini_with_retry(
+            client,
+            prompt,
+            max_output_tokens=2500
+        )
+
+        return response.text
+
+    except Exception as e:
+
+        st.error(f"AI Answer Generation Error: {e}")
+
+        return (
+            "The AI service is temporarily unavailable. "
+            "Your textbook passages were retrieved successfully. "
+            "Please try again."
+        )
 
 
 def generate_synthesized_answer(client, prompt, retrieved_sources):
@@ -1542,13 +1567,12 @@ Do not claim that this is an official VTU university evaluation.
 
                             grading_prompt
                         ]
-
                         response = generate_gemini_with_retry(
-                            client=client,
-                            contents=contents,
+                            client,
+                            contents,
                             max_output_tokens=3500
                         )
-
+                       
                         if response and response.text:
 
                             st.markdown("---")
