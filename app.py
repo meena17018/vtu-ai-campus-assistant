@@ -453,6 +453,7 @@ def get_gemini_api_key():
 
 
 API_KEY = get_gemini_api_key()
+GEMINI_MODEL = "gemini-3.8-flash"
 
 if not API_KEY:
     st.error(
@@ -665,21 +666,20 @@ Content: {doc}
 # 8. GEMINI ANSWER GENERATION
 # =========================================================
 
+# =========================================================
+# 8. GEMINI AI ANSWER GENERATION
+# =========================================================
+
 def generate_synthesized_answer(client, prompt, retrieved_sources):
 
-    model_names = [
-        os.environ.get("GEMINI_MODEL", "gemini-2.5-flash"),
-        "gemini-2.5-flash"
+    models_to_try = [
+        GEMINI_MODEL,
+        "gemini-3.5-flash-lite"
     ]
 
-    tried = set()
+    errors = []
 
-    for model_name in model_names:
-
-        if model_name in tried:
-            continue
-
-        tried.add(model_name)
+    for model_name in models_to_try:
 
         try:
 
@@ -693,27 +693,30 @@ def generate_synthesized_answer(client, prompt, retrieved_sources):
             )
 
             if response and response.text:
+
                 return response.text
 
-        except Exception:
-            continue
+            errors.append(
+                f"{model_name}: Empty response received."
+            )
 
-    summary_points = []
+        except Exception as e:
 
-    for book, subject, page, doc in retrieved_sources[:3]:
+            errors.append(
+                f"{model_name}: {str(e)}"
+            )
 
-        clean = " ".join(doc.split())
+    # Display the actual API error instead of hiding it.
 
-        summary_points.append(
-            f"- **Key Concept ({book}, p.{page}):** {clean[:350]}..."
-        )
+    with st.expander("🔧 Gemini API Error Details", expanded=True):
+
+        for error in errors:
+            st.error(error)
 
     return (
-        "⚠️ **The AI service is currently unavailable.** "
-        "Here are the retrieved textbook passages instead:\n\n"
-        + "\n".join(summary_points)
+        "⚠️ Gemini could not generate an answer. "
+        "Please check the API error details above."
     )
-
 
 # =========================================================
 # 9. PDF GENERATOR
@@ -1436,10 +1439,7 @@ Do not claim that this is an official VTU university evaluation.
                         ]
 
                         response = client.models.generate_content(
-                            model=os.environ.get(
-                                "GEMINI_MODEL",
-                                "gemini-2.5-flash"
-                            ),
+                            model=GEMINI_MODEL,
                             contents=contents,
                             config=types.GenerateContentConfig(
                                 temperature=0.2,
