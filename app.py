@@ -1898,15 +1898,11 @@ TEXTBOOK SOURCES:
 
 elif page == "Generate Exam Answers":
 
-    st.header(
-        "📝 Generate VTU Exam Answers"
-    )
+    st.header("📝 Generate VTU Exam Answers")
 
     exam_q = st.text_input(
         "Enter Exam Question:",
-        placeholder=(
-            "e.g., Explain the seven principles of Software Engineering."
-        )
+        placeholder="e.g., Explain the seven principles of Software Engineering."
     )
 
     marks = st.selectbox(
@@ -1927,31 +1923,13 @@ elif page == "Generate Exam Answers":
 
         if not exam_q.strip():
 
-            st.warning(
-                "Please enter an exam question."
-            )
+            st.warning("Please enter an exam question.")
 
         else:
-            answer = response.text
-            log_activity(
-                "Exam Answer Generated",
-                f"""
-            QUESTION:
-            {exam_q}
-            
-            MARKS:
-            {marks}
-            
-            AI GENERATED ANSWER:
-            {answer}
-            """,
-                "Generate Exam Answers"
-            )
 
-            with st.spinner(
-                "Generating structured VTU answer..."
-            ):
+            with st.spinner("Retrieving textbook content and generating your VTU answer..."):
 
+                # STEP 1: Retrieve relevant textbook content
                 results, match_score = hybrid_retrieve(
                     exam_q,
                     model,
@@ -1965,66 +1943,106 @@ elif page == "Generate Exam Answers":
                 if not results:
 
                     st.error(
-                        "No relevant answer found in the uploaded textbooks."
+                        "No relevant answer found in the uploaded textbooks. "
+                        "Please try another question or upload the relevant textbook."
                     )
 
                 else:
 
+                    # STEP 2: Prepare textbook context
                     context, sources = format_context(results)
 
+                    # STEP 3: Prepare the exam answer prompt
                     prompt = f"""
 You are an expert VTU professor.
 
 Prepare a high-quality {marks} examination answer.
 
-Use ONLY the following VTU textbook context.
+IMPORTANT INSTRUCTIONS:
 
-Instructions:
+- Use ONLY the provided VTU textbook context.
 - Follow textbook terminology.
 - Include a suitable definition.
-- Use clear headings.
-- Explain important points.
+- Use clear headings and subheadings.
+- Explain important points in a structured manner.
 - Match the answer length to {marks}.
 - Include relevant examples only when supported by the context.
 - Mention textbook references and page numbers.
 - Do not invent unsupported information.
+- Make the answer suitable for writing in a VTU university examination.
 
 TEXTBOOK CONTEXT:
 {context}
 
 QUESTION ({marks}):
 {exam_q}
+
+Generate the complete examination-ready answer.
 """
 
+                    # STEP 4: Generate the answer
                     answer = generate_synthesized_answer(
                         client,
                         prompt,
                         sources
                     )
-                    log_activity(
-                        "Exam Answer Generated",
-                         f"""
-                    QUESTION:
-                    {exam_q}
-                    
-                    MARKS:
-                    {marks}
-                    
-                    GENERATED ANSWER:
-                    {answer}
-                    
-                    TEXTBOOK MATCH SCORE:
-                    {match_score}%
-                    """,
-                        "Generate Exam Answers"
-                    )
-                    st.success(
-                        f"Grounded Exam Answer | Match Score: {match_score}%"
-                    )
 
-                    st.markdown(answer)
+                    # STEP 5: Validate the generated answer
+                    if not answer or not str(answer).strip():
 
+                        st.error(
+                            "Unable to generate the exam answer. "
+                            "Please try again."
+                        )
 
+                    else:
+
+                        answer = str(answer)
+
+                        # STEP 6: Save the complete question and answer in History
+                        log_activity(
+                            "Exam Answer Generated",
+                            f"""
+QUESTION:
+{exam_q}
+
+MARKS:
+{marks}
+
+GENERATED ANSWER:
+{answer}
+
+TEXTBOOK MATCH SCORE:
+{match_score}%
+""",
+                            "Generate Exam Answers"
+                        )
+
+                        # STEP 7: Display the result
+                        st.success(
+                            f"✅ Exam Answer Generated Successfully | "
+                            f"Textbook Match Score: {match_score}%"
+                        )
+
+                        st.markdown("---")
+
+                        st.subheader("📖 Your Exam-Ready Answer")
+
+                        st.markdown(answer)
+
+                        st.markdown("---")
+
+                        st.subheader("📚 Textbook References")
+
+                        for book, subject, page, doc in sources:
+
+                            st.write(
+                                f"**Book:** {book}  \n"
+                                f"**Subject:** {subject}  \n"
+                                f"**Page:** {page}"
+                            )
+
+                            st.markdown("---")
 # =========================================================
 # 21. ANSWER PAPER EVALUATION
 # =========================================================
