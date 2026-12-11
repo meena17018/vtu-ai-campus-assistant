@@ -316,11 +316,7 @@ def login_page():
                 Welcome Back 👋
             </div>
 
-            <div class="login-card-subtitle">
-                Sign in to continue your learning journey.
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
+          
 
         auth_mode = st.radio(
             "Choose an option",
