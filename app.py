@@ -31,6 +31,10 @@ st.set_page_config(
 # 2. LOGIN DATABASE
 # =========================================================
 
+# =========================================================
+# 2. LOGIN DATABASE
+# =========================================================
+
 AUTH_DB = "vtu_users.db"
 
 
@@ -88,6 +92,34 @@ def register_user(username, email, password):
 
     except Exception as e:
         return False, str(e)
+
+    finally:
+        conn.close()
+
+
+def authenticate_user(username, password):
+    conn = sqlite3.connect(AUTH_DB)
+
+    try:
+        result = conn.execute(
+            "SELECT password FROM users WHERE username = ?",
+            (username.strip(),)
+        ).fetchone()
+
+        if result is None:
+            return False
+
+        stored_password = result[0]
+        entered_password = hash_password(password)
+
+        return hmac.compare_digest(
+            stored_password,
+            entered_password
+        )
+
+    except sqlite3.Error as e:
+        st.error(f"Database error: {e}")
+        return False
 
     finally:
         conn.close()
@@ -403,10 +435,17 @@ def login_page():
 # 4. AUTHENTICATION INITIALIZATION
 # =========================================================
 
+# =========================================================
+# 4. AUTHENTICATION INITIALIZATION
+# =========================================================
+
 init_auth_db()
 
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
+
+if "username" not in st.session_state:
+    st.session_state.username = ""
 
 if not st.session_state.authenticated:
     login_page()
