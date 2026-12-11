@@ -219,6 +219,10 @@ def log_activity(activity_type, details="", page=""):
 # HISTORY FUNCTIONS
 # =========================================================
 
+    # =========================================================
+# GET COMPLETE USER ACTIVITY HISTORY
+# =========================================================
+
 def get_activity_history(username=None):
 
     if username is None:
@@ -231,17 +235,22 @@ def get_activity_history(username=None):
     conn.row_factory = sqlite3.Row
 
     try:
+
         cursor = conn.cursor()
 
-        # Check actual database columns
+        # Get actual database columns
         cursor.execute("PRAGMA table_info(activity_history)")
-        columns = [row["name"] for row in cursor.fetchall()]
+
+        columns = [
+            row["name"]
+            for row in cursor.fetchall()
+        ]
 
         if not columns:
-            st.error("The activity_history table does not exist.")
+            st.warning("Activity history table does not exist.")
             return []
 
-        # Identify the account column
+        # Identify account column
         user_column = next(
             (
                 col for col in ["username", "user_email", "email"]
@@ -252,12 +261,11 @@ def get_activity_history(username=None):
 
         if user_column is None:
             st.error(
-                f"No account column found in activity_history. "
-                f"Available columns: {columns}"
+                f"Account column not found. Available columns: {columns}"
             )
             return []
 
-        # Identify available history columns
+        # Identify history columns
         id_column = next(
             (col for col in ["id", "activity_id"] if col in columns),
             None
@@ -285,12 +293,11 @@ def get_activity_history(username=None):
 
         if not id_column or not activity_column:
             st.error(
-                f"Required history columns were not found. "
-                f"Actual columns: {columns}"
+                f"Required columns missing. Available columns: {columns}"
             )
             return []
 
-        # Build query using only existing columns
+        # Prepare selected columns
         selected_columns = [
             id_column,
             activity_column,
@@ -299,16 +306,29 @@ def get_activity_history(username=None):
             timestamp_column
         ]
 
+        aliases = [
+            "id",
+            "activity",
+            "details",
+            "page",
+            "timestamp"
+        ]
+
         query_columns = []
 
-        for index, column in enumerate(selected_columns):
+        for column, alias in zip(selected_columns, aliases):
+
             if column:
-                query_columns.append(f'"{column}" AS "{["id", "activity", "details", "page", "timestamp"][index]}"')
-            else:
                 query_columns.append(
-                    f'NULL AS "{["id", "activity", "details", "page", "timestamp"][index]}"'
+                    f'"{column}" AS "{alias}"'
                 )
 
+            else:
+                query_columns.append(
+                    f'NULL AS "{alias}"'
+                )
+
+        # Build SQL query
         query = f"""
             SELECT {", ".join(query_columns)}
             FROM activity_history
@@ -317,97 +337,46 @@ def get_activity_history(username=None):
         """
 
         cursor.execute(query, (username,))
+
         rows = cursor.fetchall()
 
-        return [dict(row) for row in rows]
+        return [
+            dict(row)
+            for row in rows
+        ]
 
     except sqlite3.Error as e:
+
         st.error(f"History database error: {e}")
         return []
 
     finally:
+
         conn.close()
-
-def get_activity_by_id(activity_id):
-
-    username = st.session_state.get("username")
-
-    if not username:
-        return None
-
-    conn = sqlite3.connect(AUTH_DB)
-    conn.row_factory = sqlite3.Row
-
-    try:
-        cursor = conn.cursor()
-
-        cursor.execute(
-            """
-            SELECT id, activity, details, page, timestamp
-            FROM activity_history
-            WHERE id = ? AND username = ?
-            """,
-            (activity_id, username)
-        )
-
-        row = cursor.fetchone()
-
-        return dict(row) if row else None
-
-    finally:
-        conn.close()
-    
-
-    def get_activity_history(username=None):
-
-            if username is None:
-                username = st.session_state.get("username")
-        
-            if not username:
-                return []
-        
-            conn = sqlite3.connect(AUTH_DB)
-            conn.row_factory = sqlite3.Row
-        
-            try:
-                cursor = conn.cursor()
-        
-                cursor.execute(
-                    """
-                    SELECT id, activity, details, page, timestamp
-                    FROM activity_history
-                    WHERE username = ?
-                    ORDER BY id DESC
-                    """,
-                    (username,)
-                )
-        
-                rows = cursor.fetchall()
-        
-                return [dict(row) for row in rows]
-        
-            finally:
-                conn.close()
-                
 
     def get_activity_by_id(activity_id):
-            conn = sqlite3.connect(AUTH_DB)
-            conn.row_factory = sqlite3.Row
-        
-            try:
-                row = conn.execute(
-                    """
-                    SELECT id, activity, details, page, timestamp
-                    FROM activity_history
-                    WHERE id = ? AND username = ?
-                    """,
-                    (activity_id, st.session_state.username)
-                ).fetchone()
-        
-                return dict(row) if row else None
-        
-            finally:
-                conn.close()
+
+        try:
+            # Get the logged-in user's history
+            history = get_activity_history()
+    
+            if not history:
+                return None
+    
+            # Find the selected activity
+            for record in history:
+    
+                if str(record.get("id")) == str(activity_id):
+                    return record
+    
+            return None
+    
+        except Exception as e:
+    
+            st.error(f"Unable to open history record: {e}")
+    
+            return None
+            
 
 # =========================================================
 # 4. LOGIN PAGE DESIGN
